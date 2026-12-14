@@ -2,7 +2,6 @@ import importlib.util
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -38,37 +37,45 @@ class ClassifyTest(unittest.TestCase):
     def test_explicit_drill_is_strong(self):
         self.assertEqual(self.mod.classify_intent("来练一下英语"), "strong")
 
+    def test_question_is_soft(self):
+        self.assertEqual(self.mod.classify_intent("这个方案和另一个方案有什么区别，哪个更好？"), "soft")
+
 
 class EnglishDetectTest(unittest.TestCase):
     def setUp(self):
         self.mod = load_module()
 
-    def test_level_thresholds(self):
-        short = "Deploy it to the server."
-        self.assertFalse(self.mod.is_english(short, 1))
-        long = "Please deploy Penpot with Docker Compose into the target directory."
-        self.assertTrue(self.mod.is_english(long, 1))
-        self.assertTrue(self.mod.is_english(long, 2))
-
     def test_chinese_is_not_english(self):
         text = "帮我把 penpot 部署到 /data/Penpot 目录"
-        for level in (1, 2, 3, 4):
-            self.assertFalse(self.mod.is_english(text, level))
+        self.assertFalse(self.mod.is_english(text))
 
-    def test_english_sentence(self):
+    def test_english_requirement_passes(self):
         text = (
             "Please deploy Penpot with Docker Compose into the /data/Penpot "
-            "directory on the test server."
+            "directory on the test server, then verify the health check."
         )
-        for level in (1, 2, 3, 4):
-            self.assertTrue(self.mod.is_english(text, level))
+        self.assertTrue(self.mod.is_english(text))
+
+    def test_short_english_fails(self):
+        self.assertFalse(self.mod.is_english("Deploy it."))
 
     def test_path_tokens_do_not_count(self):
         text = "/Users/csb/Desktop/museloop-tasks/T-deploy3.md"
-        self.assertFalse(self.mod.is_english(text, 1))
+        self.assertFalse(self.mod.is_english(text))
+
+    def test_english_must_outnumber_chinese(self):
+        text = (
+            "帮我把 Penpot 部署到 test server 上，然后检查一下 health check，"
+            "最后确认服务已经正常起来"
+        )
+        self.assertFalse(self.mod.is_english(text))
+
+    def test_technical_words_alone_are_not_english(self):
+        text = "docker compose penpot penpot shuning data deploy"
+        self.assertFalse(self.mod.is_english(text))
 
 
-class WriteHintTest(unittest.TestCase):
+class WriteCommandTest(unittest.TestCase):
     def setUp(self):
         self.mod = load_module()
 
@@ -78,34 +85,31 @@ class WriteHintTest(unittest.TestCase):
             "git commit -m 'x'",
             "docker compose up -d",
             "mkdir -p /data/Penpot",
-            "ssh user@host 'ls'",
             "echo hi > /tmp/out.txt",
+            "ssh user@host 'rm -rf /tmp/foo'",
+            "npm run build",
         ):
-            self.assertTrue(self.mod.WRITE_HINTS.search(command), command)
+            self.assertTrue(self.mod.is_write_command(command), command)
 
     def test_read_commands_not_detected(self):
         for command in (
             "ls -la /Users/csb",
             "cat /tmp/foo.log",
             "git status --short",
+            "git diff --stat",
             "rg -n TODO /Users/csb/x",
-            "codex features list",
+            "docker ps",
+            "docker compose ps",
+            "kubectl get pods",
+            "ssh user@host 'ls /tmp'",
         ):
-            self.assertFalse(self.mod.WRITE_HINTS.search(command), command)
+            self.assertFalse(self.mod.is_write_command(command), command)
 
-
-class LevelTest(unittest.TestCase):
-    def setUp(self):
-        self.mod = load_module()
-
-    def test_levels(self):
-        self.assertEqual(self.mod.level_for(1), 1)
-        self.assertEqual(self.mod.level_for(7), 1)
-        self.assertEqual(self.mod.level_for(8), 2)
-        self.assertEqual(self.mod.level_for(14), 2)
-        self.assertEqual(self.mod.level_for(15), 3)
-        self.assertEqual(self.mod.level_for(21), 3)
-        self.assertEqual(self.mod.level_for(22), 4)
+    def test_segments_split_on_pipe(self):
+        self.assertEqual(
+            self.mod.split_segments("ls -la | rm -rf /tmp"),
+            ["ls -la", "rm -rf /tmp"],
+        )
 
 
 class HookEndToEndTest(unittest.TestCase):
@@ -141,6 +145,7 @@ class HookEndToEndTest(unittest.TestCase):
             }
         )
         self.assertIn("hookSpecificOutput", out)
+        self.assertNotIn("decision", out)
 
     def test_escape_hatch(self):
         out = self.run_hook(
@@ -148,6 +153,16 @@ class HookEndToEndTest(unittest.TestCase):
                 "hook_event_name": "UserPromptSubmit",
                 "session_id": "s3",
                 "prompt": "/noskill 帮我继续干",
+            }
+        )
+        self.assertEqual(out, {})
+
+    def test_continuation_is_not_blocked(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "s3b",
+                "prompt": "继续",
             }
         )
         self.assertEqual(out, {})
@@ -165,6 +180,19 @@ class HookEndToEndTest(unittest.TestCase):
             out.get("hookSpecificOutput", {}).get("permissionDecision"), "deny"
         )
 
+    def test_edit_tool_denied_without_english(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "s4b",
+                "tool_name": "Edit",
+                "tool_input": {"file_path": "/tmp/x.py"},
+            }
+        )
+        self.assertEqual(
+            out.get("hookSpecificOutput", {}).get("permissionDecision"), "deny"
+        )
+
     def test_read_tool_allowed(self):
         out = self.run_hook(
             {
@@ -175,6 +203,44 @@ class HookEndToEndTest(unittest.TestCase):
             }
         )
         self.assertEqual(out, {})
+
+    def test_write_tool_allowed_after_english_prompt(self):
+        env = dict(os.environ)
+        env["PLUGIN_DATA"] = tempfile.mkdtemp()
+        payload = {
+            "hook_event_name": "UserPromptSubmit",
+            "session_id": "s5",
+            "prompt": "Please deploy Penpot into the /data/Penpot directory on the test server.",
+        }
+        subprocess.run(
+            ["/usr/bin/python3", SCRIPT],
+            input=json.dumps(payload, ensure_ascii=False),
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        result = subprocess.run(
+            ["/usr/bin/python3", SCRIPT],
+            input=json.dumps(
+                {
+                    "hook_event_name": "PreToolUse",
+                    "session_id": "s5",
+                    "tool_name": "Bash",
+                    "tool_input": {"command": "docker compose up -d"},
+                },
+                ensure_ascii=False,
+            ),
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "")
+
+    def test_session_start_injects_rule(self):
+        out = self.run_hook({"hook_event_name": "SessionStart", "session_id": "s6"})
+        context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
+        self.assertIn("用英文", context)
 
 
 if __name__ == "__main__":

@@ -59,9 +59,9 @@ except Exception:
 
 hooks = config.setdefault("hooks", {})
 entries = [
+    ("SessionStart", None),
     ("UserPromptSubmit", None),
-    ("PreToolUse", "Bash|apply_patch"),
-    ("Stop", None),
+    ("PreToolUse", "Bash|apply_patch|Edit|Write"),
 ]
 for event, matcher in entries:
     group = {"hooks": [{"type": "command", "command": command, "timeout": 5}]}
@@ -85,10 +85,6 @@ case "$TARGET" in
 esac
 
 echo "==> 准备数据目录 $DATA_HOME"
-mkdir -p "$DATA_HOME/logs"
-if [ ! -f "$DATA_HOME/phrasebook.md" ] && [ -f "$HOME/.codex/english-phrasebook.md" ]; then
-  cp "$HOME/.codex/english-phrasebook.md" "$DATA_HOME/phrasebook.md"
-  echo "    已迁移旧句库"
-fi
+mkdir -p "$DATA_HOME"
 
 echo "==> 完成。重启对应智能体后生效。"
