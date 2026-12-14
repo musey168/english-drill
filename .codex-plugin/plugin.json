@@ -17,22 +17,19 @@
     "coaching",
     "productivity"
   ],
-  "skills": "./skills/",
   "interface": {
     "displayName": "English Drill",
     "shortDescription": "强制用英文表达需求的训练插件",
-    "longDescription": "在真实工作对话里逼你用英文说需求：你发中文时，这一轮不干活，先给你 1-2 句母语者会怎么写的英文和一张口语到精确术语的对照表，请你用英文重发；动手之前还没用英文表达过，工具调用会被拦下。判定标准是动作和约束必须用英文。附带 200 多条按场景分组的现成说法。",
+    "longDescription": "在真实工作对话里逼你用英文说需求。在会话里发 english-drill on 打开练习，此后你每一条自己打的中文消息，这一轮都不干活，先给你 1-2 句母语者会怎么写的完整英文和一张口语到精确术语的对照表，请你用英文重发；你用英文重发后正常干活，并顺带给你那句的地道英文升级版。发 english-drill off 关掉。不出题、不布置练习、不做统计。",
     "developerName": "musey168",
     "category": "Productivity",
     "capabilities": [
-      "Interactive",
-      "Read",
-      "Write"
+      "Interactive"
     ],
     "defaultPrompt": [
-      "开始今天的英语训练",
-      "把这句需求翻译成地道英文",
-      "检查我今天用了哪些英文说法"
+      "english-drill on",
+      "这句话英文母语者怎么说",
+      "帮我把刚才那句重写成地道的英文"
     ]
   }
 }

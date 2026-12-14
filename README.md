@@ -2,58 +2,60 @@
 
 与你的 Agent 对话强制用英语沟通需求，直到你认为你很强再卸载它。
 
-给中文母语的工程师的强制训练插件。你脑子里那个具体、细的想法，说成英文之后，别人不用再追问。
+给中文母语的工程师。你脑子里那个具体、细的想法，说成英文之后，别人不用再追问。
 
 不背单词，不上课，不出题，不做统计。就在你每天跟 AI 干活的真实对话里，把"英文怎么说"逼出来。
 
 ## 它怎么工作
 
-| 环节 | 时机 | 行为 |
-| --- | --- | --- |
-| 教学 | 你发中文时 | 这一轮不干活，先给你 1–2 句母语者会怎么写的英文，再给一张"口语 → 精确术语"对照表，然后请你用英文重发 |
-| 强制 | 你要动手时 | 这一轮还没用英文表达过，工具调用被拒，理由里附上对照 |
-| 验收 | 你用英文重发后 | 正常干活，同时给你那句的地道英文升级版 |
+开关在你手上，就一个命令。在你想练的会话里发：
 
-判定标准只有一条：**动作和约束必须是英文**。
+```
+english-drill on
+```
 
-"部署"得是 deploy，"别影响其他服务"得是 don't disrupt any other running service。路径、端口、版本号本来就是英文，不算你的表达。背景说明可以留中文——真实工作里的英语本来就是中英混着说的。
+这个会话从此进入练习。往后的规矩只有三条：
 
-例外：短推进词（"继续"）、粘贴的任务单、纯代码和日志——不教不拦。
+| 你发的 | Agent 做的 |
+| --- | --- |
+| 一条中文需求 | 这一轮不干活，先给你 1–2 句母语者会怎么写的完整英文，再给一张"口语 → 精确术语"对照表，然后请你用英文重发 |
+| 你要动手但还没用英文表达 | 工具调用被拦一次，理由告诉你先给英文版 |
+| 你用英文重发了 | 正常干活，同时给你那句的地道英文升级版 |
 
-逃生口：消息里写 `/noskill`，或者直接说"不用管我""别练了"，这一轮放行不教。
+不练了，在同一个会话里发：
+
+```
+english-drill off
+```
+
+开关是**按会话**记的：这个会话开着，别处照旧；换了个新会话默认是关的，要练再发一次 `english-drill on`。插件装上之后默认什么都不做，不装也不影响任何会话。
+
+## 它不猜
+
+这个插件不猜你是谁、在哪干活、想干什么。它只认两件事：
+
+- **这个会话开没开**（你说的 `english-drill on`）；
+- **你这条消息里有没有中文字符**。
+
+所以它不会去看你从哪个目录启动、在不在什么自动化流水线里、你这句话像不像粘贴的任务书。粘贴的任务书、代码、日志直接照做——这是模型自己判断的，插件里没有一行识别粘贴的规则。
+
+也不要全局开关、没有安静目录名单、没有词表。开关只有你手上这一个。
 
 ## 30 秒上手
 
 1. 装插件（下面两行命令）。
 2. 重启智能体，在 CLI 里敲 `/hooks`，选 Review hooks → Trust all。
-3. 下一条需求用英文写。中文的会被拦下来给你英文版，照着重发就行。
+3. 在你想练的那个会话里发 `english-drill on`。
+4. 下一条需求照常用中文打，它会拦下来给你英文版，照着重发就行。
 
 ## 安装
-
-### Codex
 
 ```bash
 codex plugin marketplace add https://github.com/musey168/english-drill.git
 codex plugin add english-drill@english-drill
 ```
 
-### Claude Code
-
-```bash
-git clone https://github.com/musey168/english-drill.git
-cd english-drill
-./install.sh claude
-```
-
-### 其他智能体（手动装）
-
-```bash
-./install.sh codex    # 装到 ~/.codex，合并 ~/.codex/hooks.json
-./install.sh claude   # 装到 ~/.claude，合并 ~/.claude/settings.json
-./install.sh all      # 两个都装
-```
-
-手动安装只做合并，不覆盖你已有的 hook 配置，并且会装一条 `english-drill` 命令到 `~/.local/bin`（切换回答语言用它）。
+Claude Code 和别的智能体用同一个 hook 配置：仓库里的 `hooks/hooks.json` 就是标准插件 hook 结构，命令里的 `${PLUGIN_ROOT}` / `${CLAUDE_PLUGIN_ROOT}` 两个环境变量都兼容。
 
 ### 更新
 
@@ -63,8 +65,6 @@ codex plugin remove english-drill@english-drill
 codex plugin add english-drill@english-drill
 ```
 
-手动安装的更新：`git pull` 之后重跑 `./install.sh`。
-
 ### 卸载
 
 ```bash
@@ -72,44 +72,7 @@ codex plugin remove english-drill@english-drill
 codex plugin marketplace remove english-drill
 ```
 
-## 不打扰自动化流程
-
-编排器自动派活、验收的会话，插件不介入：机器投递的消息（`<ao-report-delivery …>` 这类）、worktree 和编排器目录下的会话，一律放过。
-
-默认安静目录：`~/.ao`、`~/.codex/worktrees`、`/tmp`、`/private/tmp`；路径里带 orchestrator / worktree / .herdr 的也算。你自己的自动化在别处，加一条：
-
-```bash
-english-drill quiet /Users/csb/my-automation
-english-drill status      # 看当前模式、语言、安静目录
-```
-
-## 免打扰模式（自动化工作用）
-
-要一整段自动化流程跑到底、一步都别被问"要不要用英文重发"，把它关掉：
-
-```bash
-english-drill mode off    # 不教、不拦，这个 Agent 全自动干活
-english-drill mode on     # 打开
-english-drill status      # 看当前模式和回答语言
-```
-
-关着的时候想临时练一句，消息开头写 `/en`，那条照练。
-
-## 回答用什么语言
-
-默认中文——你读代码、日志、中文报错不耽误事。切换：
-
-```bash
-english-drill lang zh      # 中文正文 + 英文升级版（默认）
-english-drill lang mixed   # 中文正文，术语和句子标英文
-english-drill lang en      # 全英文
-```
-
-## 意块库
-
-`skills/english-drill/references/意块库.md` 里是 200 多条按场景分组的现成说法，覆盖日常动作、排查诊断、调研评估、决策取舍、部署环境、代码提交、进度汇报、协作沟通、约束否定、提问澄清，每条标了类型：动作、约束、描述。
-
-教学和拦截用的都是它，所以它长的是**你自己的用词**，不是通用教材英语。你用出库里没有的新说法时，模型会把它记进插件数据目录，下次直接生效。
+插件的数据目录留着也无妨（里面只有每个会话的开关状态），想彻底删就一并删掉 `~/.codex/plugins/data/english-drill-english-drill`。
 
 ## 目标上限（不吹牛）
 
