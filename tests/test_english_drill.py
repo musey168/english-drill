@@ -199,7 +199,15 @@ class DrillTest(unittest.TestCase):
         context = self.module.teach_context()
         self.assertIn("一个都不能省", context)
         self.assertIn("第一块标题写“对照表”", context)
-        self.assertIn("第二块标题写“英语”", context)
+        self.assertIn("第二块标题写“英语：”", context)
+        self.assertIn("第三块标题写“中文标准翻译：”", context)
+        self.assertIn("第四块标题写“中文清晰化需求：”", context)
+
+    def test_teach_context_forbids_misaligned_table_rows(self):
+        context = self.module.teach_context()
+        self.assertIn("“有哪些”只能对 which", context)
+        self.assertIn("塞进任何一行都算违规", context)
+        self.assertIn("Which Codex sessions are running on my computer right now?", context)
 
     def test_teach_context_clarify_block_uses_first_person(self):
         context = self.module.teach_context()
