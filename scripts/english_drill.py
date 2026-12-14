@@ -80,7 +80,14 @@ PASTE = re.compile(
     r"|^-{3,})",
     re.M,
 )
-ESCAPE = re.compile(r"(/noskill|中文就行|别练了|不练了|skip english)", re.I)
+# 放弃练习的信号：这些消息放行，不教不拦
+ESCAPE = re.compile(
+    r"(/noskill|中文就行|别练了|不练了|skip english"
+    r"|不用管我|别管我|不用管我|不管我|你不用管"
+    r"|不用英语|不要英语|别用英文|不用改了|不用重发|不用教我|别教我"
+    r"|你继续|继续做你的|你先做|你做你的|别管我|算了|不用)",
+    re.I,
+)
 
 FUNCTION_WORDS = set(
     """a an the to of in on for with and or but is are was were be been being do does did
@@ -462,6 +469,7 @@ def command_test(text):
             {
                 "english": is_english(text, chunks),
                 "exception": is_exception(text),
+                "escape": bool(ESCAPE.search(text)),
                 "words": len(en_words(text)),
                 "chinese": zh_len(text),
                 "chunks": [chunk["zh"] for chunk in matched_chunks(text, chunks)],

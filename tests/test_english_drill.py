@@ -144,6 +144,43 @@ class HookEndToEndTest(unittest.TestCase):
         )
         self.assertEqual(out, {})
 
+    def test_give_up_phrases_are_escapes(self):
+        for phrase in (
+            "不用，你老老实实继续做你的项目，你不用管我，我在弄其他的配置",
+            "不用了，直接改代码吧",
+            "别练了",
+            "中文就行",
+        ):
+            out = self.run_hook(
+                {
+                    "hook_event_name": "UserPromptSubmit",
+                    "session_id": "s3c",
+                    "prompt": phrase,
+                }
+            )
+            self.assertEqual(out, {}, phrase)
+
+    def test_escape_opens_the_tool_gate(self):
+        data_dir = tempfile.mkdtemp()
+        self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "s3d",
+                "prompt": "不用管我，你继续做你的项目",
+            },
+            data_dir=data_dir,
+        )
+        out = self.run_hook(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "s3d",
+                "tool_name": "Bash",
+                "tool_input": {"command": "ls"},
+            },
+            data_dir=data_dir,
+        )
+        self.assertEqual(out, {})
+
     def test_short_continuation_is_not_intervened(self):
         out = self.run_hook(
             {
