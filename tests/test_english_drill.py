@@ -159,7 +159,7 @@ class DrillTest(unittest.TestCase):
 
     def test_teach_context_puts_table_before_sentences(self):
         context = self.module.teach_context()
-        self.assertLess(context.index("对照表"), context.index("再给一句"))
+        self.assertLess(context.index("对照表"), context.index("第二块，英语"))
 
     def test_teach_context_requires_block_separated_english(self):
         context = self.module.teach_context()
@@ -167,6 +167,25 @@ class DrillTest(unittest.TestCase):
         self.assertIn("不要给备选", context)
         self.assertIn("不要用“Or a bit more specific:”", context)
         self.assertIn("句前加 >", context)
+
+    def test_teach_context_has_three_blocks_in_order(self):
+        context = self.module.teach_context()
+        self.assertIn("对照表 → 英语 → 中文清晰化我的需求", context)
+        self.assertLess(context.index("对照表 → 英语"), context.index("中文清晰化我的需求"))
+
+    def test_teach_context_fixes_table_header(self):
+        context = self.module.teach_context()
+        self.assertIn("| 你的说法 | 美式说法 |", context)
+
+    def test_teach_context_forbids_agent_voice_english(self):
+        context = self.module.teach_context()
+        self.assertIn("用户自己发给 Agent 的话", context)
+        self.assertIn("不要“Let me check", context)
+
+    def test_teach_context_asks_to_clarify_in_chinese(self):
+        context = self.module.teach_context()
+        self.assertIn("中文清晰化我的需求", context)
+        self.assertIn("补上他缺的那批词", context)
 
     def test_no_upgrade_version_anywhere(self):
         context = self.module.teach_context()
