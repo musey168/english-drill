@@ -176,12 +176,19 @@ class DrillTest(unittest.TestCase):
 
     def test_teach_context_fixes_table_header(self):
         context = self.module.teach_context()
-        self.assertIn("| 你的说法 | 美式说法 |", context)
+        self.assertIn("| 你的说法 | 美式说法（中文意思） |", context)
 
     def test_teach_context_fixes_table_row_count(self):
         context = self.module.teach_context()
-        self.assertIn("行数固定 5 行", context)
+        self.assertIn("固定 5 行", context)
         self.assertIn("不要输出超过 5 行或少于 5 行", context)
+
+    def test_teach_context_table_dissects_correct_sentence(self):
+        context = self.module.teach_context()
+        self.assertIn("第二块那句正确英文的拆解", context)
+        self.assertIn("拼起来就是那句英文本身", context)
+        self.assertIn("（你没说）", context)
+        self.assertIn("check my computer（检查我的电脑）", context)
 
     def test_teach_context_clarify_block_uses_first_person(self):
         context = self.module.teach_context()
