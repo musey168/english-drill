@@ -152,6 +152,15 @@ class DrillTest(unittest.TestCase):
         context = self.module.teach_context()
         self.assertIn("请用英文重发一遍，我开始帮你", context)
 
+    def test_teach_context_is_american_english(self):
+        context = self.module.teach_context()
+        self.assertIn("美式英语", context)
+        self.assertIn("American English", context)
+
+    def test_teach_context_puts_table_before_sentences(self):
+        context = self.module.teach_context()
+        self.assertLess(context.index("对照表"), context.index("1-2 句完整"))
+
     def test_no_upgrade_version_anywhere(self):
         context = self.module.teach_context()
         self.assertNotIn("升级版", context)
