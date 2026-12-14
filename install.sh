@@ -5,6 +5,13 @@ set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
 
+if codex plugin list 2>/dev/null | grep -q "english-drill@"; then
+  echo "注意：english-drill 插件已安装，hook 会由插件提供。"
+  echo "      继续执行会再装一份用户级 hook，两边会重复拦截。"
+  echo "      如需卸载插件：codex plugin remove english-drill@english-drill"
+  exit 1
+fi
+
 echo "==> 安装脚本到 $CODEX_HOME/hooks"
 mkdir -p "$CODEX_HOME/hooks"
 cp "$ROOT/scripts/english_drill.py" "$CODEX_HOME/hooks/english_drill.py"
