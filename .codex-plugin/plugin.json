@@ -21,7 +21,7 @@
   "interface": {
     "displayName": "English Drill",
     "shortDescription": "在真实工作对话里练英文表达",
-    "longDescription": "在真实工作对话里练美式英语表达。用 $english-drill:on 打开练习后，你每一条自己打的中文消息，这一轮都不干活，先给你一张口语到美式精确术语的对照表，再给你 1-2 句母语者会怎么写的完整美式英文，请你用英文重发；你用英文重发后正常干活。用 $english-drill:off 关掉。开关按会话记，换个会话默认是关的。不出题、不布置练习、不做统计。",
+    "longDescription": "在真实工作对话里练美式英语表达。用 $english-drill:on 打开练习后，你每一条自己打的中文消息，这一轮都不干活，先给你一张口语到美式精确术语的对照表，再给你一句最地道的美式英文，请你用英文重发；你用英文重发后正常干活。用 $english-drill:off 关掉。开关按会话记，换个会话默认是关的。不出题、不布置练习、不做统计。",
     "developerName": "musey168",
     "category": "Productivity",
     "capabilities": [
