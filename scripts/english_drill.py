@@ -55,6 +55,8 @@ CHUNKS_MD = os.path.join(
 
 LANGUAGES = ("zh", "mixed", "en")
 DEFAULT_LANGUAGE = "zh"
+MODES = ("on", "off")
+DEFAULT_MODE = "on"
 
 # 放行这些工具：只影响内部计划，不算动手
 ALLOWED_TOOLS = {"update_plan"}
@@ -81,6 +83,8 @@ PASTE = re.compile(
     re.M,
 )
 # 放弃练习的信号：这些消息放行，不教不拦
+# 手动点名要练：即使全局关着，这一条也照练
+FORCE_DRILL = re.compile(r"^\s*/en\b", re.I)
 ESCAPE = re.compile(
     r"(/noskill|中文就行|别练了|不练了|skip english"
     r"|不用管我|别管我|不用管我|不管我|你不用管"
@@ -270,7 +274,12 @@ def save_state(state):
 def load_config():
     config = load_json(CONFIG, {})
     language = config.get("lang", DEFAULT_LANGUAGE)
-    return language if language in LANGUAGES else DEFAULT_LANGUAGE
+    if language not in LANGUAGES:
+        language = DEFAULT_LANGUAGE
+    mode = config.get("mode", DEFAULT_MODE)
+    if mode not in MODES:
+        mode = DEFAULT_MODE
+    return {"lang": language, "mode": mode}
 
 
 def lock():
@@ -335,6 +344,8 @@ def upgrade_context(language):
 
 
 def handle_session_start():
+    if load_config()["mode"] == "off":
+        return 0
     context = (
         "【表达教练】用户用中文表达需求时，这一轮先别动手：只给他“这句话英文母语者怎么说”"
         "（1-2 句完整英文）加一张口语到精确术语的对照表，然后请他用英文重发一遍。"
@@ -367,8 +378,15 @@ def handle_prompt(payload, state):
 
     session_id = payload.get("session_id", "unknown")
     entry = session_entry(state, session_id)
-    language = load_config()
+    config = load_config()
+    language = config["lang"]
     chunks = load_chunks()
+
+    if config["mode"] == "off" and not FORCE_DRILL.search(prompt):
+        # 免打扰模式：这个 Agent 全自动跑，不教不拦
+        entry["en"] = True
+        save_state(state)
+        return 0
 
     if ESCAPE.search(prompt):
         entry["en"] = True
@@ -422,6 +440,8 @@ def handle_pre_tool(payload, state):
     entry = session_entry(state, session_id)
     if entry.get("en"):
         return 0
+    if load_config()["mode"] == "off":
+        return 0
 
     save_state(state)
     prompt = entry.get("prompt", "")
@@ -450,6 +470,23 @@ def handle_pre_tool(payload, state):
 
 
 # ---------------------------------------------------------------- 命令行
+
+def command_mode(mode):
+    if mode not in MODES:
+        print("用法：mode on|off")
+        return 1
+    config = load_json(CONFIG, {})
+    config["mode"] = mode
+    save_json(CONFIG, config)
+    print("表达教练已", "开启" if mode == "on" else "关闭（不再打扰，全自动干活）")
+    return 0
+
+
+def command_status():
+    config = load_config()
+    print("模式 %s | 回答语言 %s" % (config["mode"], config["lang"]))
+    return 0
+
 
 def command_lang(language):
     if language not in LANGUAGES:
@@ -491,6 +528,10 @@ def main():
         return command_test(" ".join(sys.argv[2:]))
     if len(sys.argv) > 2 and sys.argv[1] == "lang":
         return command_lang(sys.argv[2])
+    if len(sys.argv) > 2 and sys.argv[1] == "mode":
+        return command_mode(sys.argv[2])
+    if len(sys.argv) > 1 and sys.argv[1] == "status":
+        return command_status()
 
     try:
         payload = json.load(sys.stdin)

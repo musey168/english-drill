@@ -96,7 +96,7 @@ class ChunkTest(unittest.TestCase):
         self.assertTrue(any("约束" in line for line in lines))
 
 
-class HookEndToEndTest(unittest.TestCase):
+class HookRunner:
     def run_hook(self, payload, data_dir=None):
         env = dict(os.environ)
         env["PLUGIN_DATA"] = data_dir or tempfile.mkdtemp()
@@ -110,6 +110,8 @@ class HookEndToEndTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout) if result.stdout.strip() else {}
 
+
+class HookEndToEndTest(HookRunner, unittest.TestCase):
     def test_chinese_request_gets_teaching_context(self):
         out = self.run_hook(
             {
@@ -262,6 +264,64 @@ class HookEndToEndTest(unittest.TestCase):
         out = self.run_hook({"hook_event_name": "SessionStart", "session_id": "s8"})
         context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
         self.assertIn("英文", context)
+
+
+class QuietModeTest(HookRunner, unittest.TestCase):
+    """免打扰模式：整个 Agent 自动跑，不教不拦。"""
+
+    def setUp(self):
+        self.data_dir = tempfile.mkdtemp()
+        env = dict(os.environ)
+        env["PLUGIN_DATA"] = self.data_dir
+        result = subprocess.run(
+            ["/usr/bin/python3", SCRIPT, "mode", "off"],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_chinese_request_is_not_intervened(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "q1",
+                "prompt": "帮我把 penpot 部署到 /data/Penpot 目录",
+            },
+            data_dir=self.data_dir,
+        )
+        self.assertEqual(out, {})
+
+    def test_tools_are_allowed(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "q1",
+                "tool_name": "Bash",
+                "tool_input": {"command": "ls"},
+            },
+            data_dir=self.data_dir,
+        )
+        self.assertEqual(out, {})
+
+    def test_session_start_is_silent(self):
+        out = self.run_hook(
+            {"hook_event_name": "SessionStart", "session_id": "q1"},
+            data_dir=self.data_dir,
+        )
+        self.assertEqual(out, {})
+
+    def test_slash_en_still_drills(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "q2",
+                "prompt": "/en 帮我把 penpot 部署到 /data/Penpot 目录",
+            },
+            data_dir=self.data_dir,
+        )
+        context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
+        self.assertIn("不要执行任何操作", context)
 
 
 class LanguageConfigTest(unittest.TestCase):

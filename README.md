@@ -20,7 +20,7 @@
 
 例外：短推进词（"继续"）、粘贴的任务单、纯代码和日志——不教不拦。
 
-逃生口：消息里写 `/noskill` 放行。
+逃生口：消息里写 `/noskill`，或者直接说"不用管我""别练了"，这一轮放行不教。
 
 ## 30 秒上手
 
@@ -71,6 +71,18 @@ codex plugin add english-drill@english-drill
 codex plugin remove english-drill@english-drill
 codex plugin marketplace remove english-drill
 ```
+
+## 免打扰模式（自动化工作用）
+
+要一整段自动化流程跑到底、一步都别被问"要不要用英文重发"，把它关掉：
+
+```bash
+english-drill mode off    # 不教、不拦，这个 Agent 全自动干活
+english-drill mode on     # 打开
+english-drill status      # 看当前模式和回答语言
+```
+
+关着的时候想临时练一句，消息开头写 `/en`，那条照练。
 
 ## 回答用什么语言
 
