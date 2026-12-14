@@ -58,6 +58,14 @@ DEFAULT_LANGUAGE = "zh"
 MODES = ("on", "off")
 DEFAULT_MODE = "on"
 
+# 这些目录里跑的会话不打扰：编排器自动派活、worktree、临时目录
+DEFAULT_QUIET_PATHS = (
+    "~/.ao",
+    "~/.codex/worktrees",
+    "/tmp",
+    "/private/tmp",
+)
+
 # 放行这些工具：只影响内部计划，不算动手
 ALLOWED_TOOLS = {"update_plan"}
 
@@ -77,6 +85,7 @@ SHORT_OK = re.compile(
 # 粘贴的任务单、工单、日志
 PASTE = re.compile(
     r"(Another language model started|^任务：|^你是 .*worker|^【Matrix】|^base_url:"
+    r"|^<[a-z][a-z0-9-]*[ >]|^</[a-z]"
     r"|^# |^T0\d |^读\s*/Users/|^读\s+/Users/|^```|\[answer to your card|[Ff]rom DM ·"
     r"|MCP client for|User-selected capability|Running without the shared background server"
     r"|^-{3,})",
@@ -279,7 +288,10 @@ def load_config():
     mode = config.get("mode", DEFAULT_MODE)
     if mode not in MODES:
         mode = DEFAULT_MODE
-    return {"lang": language, "mode": mode}
+    paths = list(DEFAULT_QUIET_PATHS) + [
+        item for item in config.get("quiet_paths", []) if item not in DEFAULT_QUIET_PATHS
+    ]
+    return {"lang": language, "mode": mode, "quiet_paths": paths}
 
 
 def lock():
@@ -296,6 +308,26 @@ def unlock(handle):
     except OSError as error:
         if error.errno != errno.EBADF:
             raise
+
+
+# 路径里带这些字样的，多半是编排器或自动化在跑，不打扰
+QUIET_HINTS = ("orchestrator", "worktree", "/.ao/", ".herdr", "/automation")
+
+
+def in_quiet_path(payload, quiet_paths):
+    """编排器自动派活、worktree 里的会话，不打扰。"""
+    candidates = [payload.get("cwd") or "", payload.get("transcript_path") or ""]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        lowered = candidate.lower()
+        if any(hint in lowered for hint in QUIET_HINTS):
+            return True
+        for quiet in quiet_paths:
+            prefix = os.path.expanduser(quiet)
+            if candidate == prefix or candidate.startswith(prefix.rstrip("/") + "/"):
+                return True
+    return False
 
 
 def session_entry(state, session_id):
@@ -343,8 +375,11 @@ def upgrade_context(language):
     return "\n".join(lines)
 
 
-def handle_session_start():
-    if load_config()["mode"] == "off":
+def handle_session_start(payload=None):
+    config = load_config()
+    if config["mode"] == "off":
+        return 0
+    if payload and in_quiet_path(payload, config["quiet_paths"]):
         return 0
     context = (
         "【表达教练】用户用中文表达需求时，这一轮先别动手：只给他“这句话英文母语者怎么说”"
@@ -381,6 +416,12 @@ def handle_prompt(payload, state):
     config = load_config()
     language = config["lang"]
     chunks = load_chunks()
+
+    quiet = in_quiet_path(payload, config["quiet_paths"])
+    if quiet and not FORCE_DRILL.search(prompt):
+        entry["en"] = True
+        save_state(state)
+        return 0
 
     if config["mode"] == "off" and not FORCE_DRILL.search(prompt):
         # 免打扰模式：这个 Agent 全自动跑，不教不拦
@@ -440,7 +481,10 @@ def handle_pre_tool(payload, state):
     entry = session_entry(state, session_id)
     if entry.get("en"):
         return 0
-    if load_config()["mode"] == "off":
+    config = load_config()
+    if config["mode"] == "off":
+        return 0
+    if in_quiet_path(payload, config["quiet_paths"]):
         return 0
 
     save_state(state)
@@ -482,9 +526,28 @@ def command_mode(mode):
     return 0
 
 
+def command_quiet(path):
+    config = load_json(CONFIG, {})
+    paths = config.get("quiet_paths", [])
+    if path in ("list", ""):
+        for item in list(DEFAULT_QUIET_PATHS) + paths:
+            print(" ", item)
+        return 0
+    expanded = os.path.expanduser(path)
+    if expanded not in paths:
+        paths.append(expanded)
+        config["quiet_paths"] = paths
+        save_json(CONFIG, config)
+    print("已加入安静目录：", expanded)
+    return 0
+
+
 def command_status():
     config = load_config()
     print("模式 %s | 回答语言 %s" % (config["mode"], config["lang"]))
+    print("安静目录（这些地方不打扰）：")
+    for item in config["quiet_paths"]:
+        print("  %s" % item)
     return 0
 
 
@@ -532,6 +595,8 @@ def main():
         return command_mode(sys.argv[2])
     if len(sys.argv) > 1 and sys.argv[1] == "status":
         return command_status()
+    if len(sys.argv) > 2 and sys.argv[1] == "quiet":
+        return command_quiet(sys.argv[2])
 
     try:
         payload = json.load(sys.stdin)
@@ -543,7 +608,7 @@ def main():
     try:
         state = load_state()
         if event == "SessionStart":
-            return handle_session_start()
+            return handle_session_start(payload)
         if event == "UserPromptSubmit":
             return handle_prompt(payload, state)
         if event == "PreToolUse":

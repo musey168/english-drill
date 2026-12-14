@@ -72,6 +72,17 @@ codex plugin remove english-drill@english-drill
 codex plugin marketplace remove english-drill
 ```
 
+## 不打扰自动化流程
+
+编排器自动派活、验收的会话，插件不介入：机器投递的消息（`<ao-report-delivery …>` 这类）、worktree 和编排器目录下的会话，一律放过。
+
+默认安静目录：`~/.ao`、`~/.codex/worktrees`、`/tmp`、`/private/tmp`；路径里带 orchestrator / worktree / .herdr 的也算。你自己的自动化在别处，加一条：
+
+```bash
+english-drill quiet /Users/csb/my-automation
+english-drill status      # 看当前模式、语言、安静目录
+```
+
 ## 免打扰模式（自动化工作用）
 
 要一整段自动化流程跑到底、一步都别被问"要不要用英文重发"，把它关掉：

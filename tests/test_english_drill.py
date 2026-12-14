@@ -324,6 +324,54 @@ class QuietModeTest(HookRunner, unittest.TestCase):
         self.assertIn("不要执行任何操作", context)
 
 
+class OrchestratorTest(HookRunner, unittest.TestCase):
+    """编排器自动派活、验收的会话不能被英语教练打扰。"""
+
+    def test_machine_injected_message_is_skipped(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "o1",
+                "prompt": "<ao-report-delivery id=\"report-batch:rpt_1\"> Reports since your previous turn: [done] 合并收口",
+            }
+        )
+        self.assertEqual(out, {})
+
+    def test_orchestrator_workdir_is_not_intervened(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "o2",
+                "cwd": "/Users/csb/.ao/data/worktrees/museloop/museloop-79",
+                "prompt": "继续处理任务 4-7，前端收敛，做完报进度",
+            }
+        )
+        self.assertEqual(out, {})
+
+    def test_tools_are_allowed_in_orchestrator(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "o2",
+                "cwd": "/Users/csb/.ao/data/worktrees/museloop/museloop-79",
+                "tool_name": "Bash",
+                "tool_input": {"command": "git status"},
+            }
+        )
+        self.assertEqual(out, {})
+
+    def test_normal_workdir_is_still_taught(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "o3",
+                "cwd": "/Users/csb/Desktop/english-drill",
+                "prompt": "帮我把 penpot 部署到 /data/Penpot 目录",
+            }
+        )
+        self.assertIn("hookSpecificOutput", out)
+
+
 class LanguageConfigTest(unittest.TestCase):
     def test_language_switch(self):
         data_dir = tempfile.mkdtemp()
