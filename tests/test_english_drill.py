@@ -168,14 +168,35 @@ class DrillTest(unittest.TestCase):
         self.assertIn("不要用“Or a bit more specific:”", context)
         self.assertIn("句前加 >", context)
 
-    def test_teach_context_has_three_blocks_in_order(self):
+    def test_teach_context_has_four_blocks_in_order(self):
         context = self.module.teach_context()
-        self.assertIn("对照表 → 英语 → 中文清晰化我的需求", context)
-        self.assertLess(context.index("对照表 → 英语"), context.index("中文清晰化我的需求"))
+        self.assertIn("对照表 → 英语 → 中文标准翻译 → 中文清晰化我的需求", context)
+        self.assertLess(context.index("对照表 → 英语"), context.index("第三块，中文标准翻译"))
+        self.assertLess(context.index("第三块，中文标准翻译"), context.index("第四块，中文清晰化我的需求"))
 
     def test_teach_context_fixes_table_header(self):
         context = self.module.teach_context()
         self.assertIn("| 你的说法 | 美式说法 |", context)
+
+    def test_teach_context_fixes_table_row_count(self):
+        context = self.module.teach_context()
+        self.assertIn("行数固定 5 行", context)
+        self.assertIn("不要输出超过 5 行或少于 5 行", context)
+
+    def test_teach_context_clarify_block_uses_first_person(self):
+        context = self.module.teach_context()
+        self.assertIn("用用户的第一人称口吻", context)
+        self.assertIn("我想要…", context)
+
+    def test_teach_context_has_literal_translation_block(self):
+        context = self.module.teach_context()
+        self.assertIn("第三块，中文标准翻译", context)
+        self.assertIn("逐字翻成中文", context)
+
+    def test_teach_context_keeps_english_short(self):
+        context = self.module.teach_context()
+        self.assertIn("15 个词以内", context)
+        self.assertIn("拆成两个短句", context)
 
     def test_teach_context_forbids_agent_voice_english(self):
         context = self.module.teach_context()
