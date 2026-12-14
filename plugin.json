@@ -1,0 +1,20 @@
+{
+  "name": "english-drill",
+  "version": "0.1.0",
+  "description": "强制 Codex 在干活时逼你先用英文把需求说清楚，顺便把地道说法攒成个人句库。",
+  "author": {
+    "name": "musey168",
+    "url": "https://github.com/musey168"
+  },
+  "homepage": "https://github.com/musey168/codex-english-drill",
+  "repository": "https://github.com/musey168/codex-english-drill",
+  "license": "MIT",
+  "keywords": [
+    "english",
+    "learning",
+    "vocabulary",
+    "writing",
+    "coaching"
+  ],
+  "skills": "./skills/"
+}

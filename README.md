@@ -88,7 +88,8 @@ codex-english-drill/
 ├── .codex-plugin/plugin.json      # 插件清单（官方格式）
 ├── .agents/plugins/marketplace.json
 ├── .claude-plugin/marketplace.json # 兼容 Claude Code 的市场清单
-├── hooks.json                     # 三道闸的 hook 定义
+├── plugin.json                    # 可移植清单（Claude Code / Codex 通用）
+├── hooks/hooks.json               # 三道闸的 hook 定义（官方默认发现路径）
 ├── scripts/english_drill.py       # 判定逻辑与状态机
 ├── skills/english-drill/
 │   ├── SKILL.md
