@@ -61,7 +61,7 @@ hooks = config.setdefault("hooks", {})
 entries = [
     ("SessionStart", None),
     ("UserPromptSubmit", None),
-    ("PreToolUse", "Bash|apply_patch|Edit|Write"),
+    ("PreToolUse", "*"),
 ]
 for event, matcher in entries:
     group = {"hooks": [{"type": "command", "command": command, "timeout": 5}]}

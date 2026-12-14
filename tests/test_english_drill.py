@@ -19,92 +19,81 @@ def load_module():
     return module
 
 
-class ClassifyTest(unittest.TestCase):
+class EnglishRuleTest(unittest.TestCase):
+    """判定标准：动作和约束必须是英文，背景描述可以留中文。"""
+
     def setUp(self):
         self.mod = load_module()
 
-    def test_real_intent_is_detected(self):
-        text = "我现在有点迷糊了，你帮我输出我的全部需求和整套方案"
-        self.assertEqual(self.mod.classify_intent(text), "soft")
+    def test_pure_english_is_english(self):
+        self.assertTrue(
+            self.mod.is_english("Deploy Penpot to /data/Penpot and don't disrupt other services")
+        )
 
-    def test_action_request_is_detected(self):
+    def test_chinese_action_is_not_english(self):
+        self.assertFalse(self.mod.is_english("帮我把 penpot 部署到 /data/Penpot 目录"))
+
+    def test_chinese_constraint_is_not_english(self):
+        self.assertFalse(
+            self.mod.is_english("Deploy it, and 不要影响其他服务 while it runs")
+        )
+
+    def test_english_action_with_chinese_background_passes(self):
+        self.assertTrue(
+            self.mod.is_english("帮我 deploy penpot 到 /data/Penpot 目录, don't disrupt other services")
+        )
+
+    def test_path_tokens_are_not_english(self):
+        self.assertFalse(self.mod.is_english("/Users/csb/Desktop/tasks/T-deploy3.md"))
+
+    def test_missing_chunks_are_reported(self):
         text = "帮我把 penpot 部署到 /data/Penpot 目录，并且不要影响其他服务"
-        self.assertEqual(self.mod.classify_intent(text), "soft")
-
-    def test_continuation_is_off(self):
-        self.assertEqual(self.mod.classify_intent("继续"), "off")
-
-    def test_pasted_task_is_off(self):
-        text = "读 /Users/csb/Desktop/museloop-tasks/T-deploy3.md 并严格按里面的要求执行"
-        self.assertEqual(self.mod.classify_intent(text), "off")
-
-    def test_explicit_drill_is_strong(self):
-        self.assertEqual(self.mod.classify_intent("来练一下英语"), "strong")
-
-    def test_question_is_soft(self):
-        self.assertEqual(
-            self.mod.classify_intent("这个方案和另一个方案有什么区别，哪个更好？"), "soft"
-        )
+        missing = [
+            chunk["zh"]
+            for chunk in self.mod.matched_chunks(text)
+            if chunk["kind"] in ("动作", "约束")
+            and not self.mod.chunk_in_english(chunk, self.mod.en_words(text))
+        ]
+        self.assertIn("部署到", missing)
+        self.assertIn("不要影响其他服务", missing)
 
 
-class EnglishDetectTest(unittest.TestCase):
+class ExceptionTest(unittest.TestCase):
     def setUp(self):
         self.mod = load_module()
 
-    def test_chinese_is_not_english(self):
-        text = "帮我把 penpot 部署到 /data/Penpot 目录"
-        self.assertFalse(self.mod.is_english(text))
+    def test_short_continue_is_exception(self):
+        self.assertTrue(self.mod.is_exception("继续"))
 
-    def test_english_requirement_passes(self):
-        text = (
-            "Please deploy Penpot with Docker Compose into the /data/Penpot "
-            "directory on the test server, then verify the health check."
-        )
-        self.assertTrue(self.mod.is_english(text))
+    def test_pasted_task_is_exception(self):
+        text = "读 /Users/csb/Desktop/tasks/T-deploy3.md 并严格按里面的要求执行"
+        self.assertTrue(self.mod.is_exception(text))
 
-    def test_short_english_fails(self):
-        self.assertFalse(self.mod.is_english("Deploy it."))
+    def test_code_only_is_exception(self):
+        self.assertTrue(self.mod.is_exception("```bash\nls -la\n```"))
 
-    def test_path_tokens_do_not_count(self):
-        text = "/Users/csb/Desktop/museloop-tasks/T-deploy3.md"
-        self.assertFalse(self.mod.is_english(text))
-
-    def test_english_must_outnumber_chinese(self):
-        text = (
-            "帮我把 Penpot 部署到 test server 上，然后检查一下 health check，"
-            "最后确认服务已经正常起来"
-        )
-        self.assertFalse(self.mod.is_english(text))
-
-    def test_technical_words_alone_are_not_english(self):
-        text = "docker compose penpot penpot shuning data deploy"
-        self.assertFalse(self.mod.is_english(text))
+    def test_real_request_is_not_exception(self):
+        self.assertFalse(self.mod.is_exception("帮我把 penpot 部署到 /data/Penpot 目录"))
 
 
-class DraftTest(unittest.TestCase):
+class ChunkTest(unittest.TestCase):
     def setUp(self):
         self.mod = load_module()
 
-    def test_known_chunks_become_english(self):
-        skeleton, missing = self.mod.build_draft("帮我把 penpot 部署到 /data/Penpot 目录")
-        self.assertIn("Help me", skeleton)
-        self.assertIn("Deploy it to", skeleton)
-        self.assertIn("/data/Penpot", skeleton)
-        self.assertIn("directory", skeleton)
+    def test_library_is_typed(self):
+        chunks = self.mod.load_chunks()
+        self.assertGreater(len(chunks), 150)
+        kinds = {chunk["kind"] for chunk in chunks}
+        self.assertTrue({"动作", "约束", "描述"} <= kinds)
 
-    def test_unknown_chinese_is_reported(self):
-        skeleton, missing = self.mod.build_draft("帮我把这个不存在的动作做一下")
-        self.assertTrue(missing)
-        self.assertTrue(skeleton)
+    def test_draft_skips_connectors(self):
+        lines = self.mod.draft_lines("帮我把 penpot 部署到 /data/Penpot 目录，并且不要影响其他服务")
+        self.assertTrue(any("Deploy it to" in line for line in lines))
+        self.assertFalse(any(line.startswith("- 并且") for line in lines))
 
-    def test_punctuation_is_english(self):
-        skeleton, _ = self.mod.build_draft("帮我看一下这个目录，然后告诉我结果")
-        self.assertNotIn("，", skeleton)
-
-    def test_draft_text_has_both_parts(self):
-        text = self.mod.draft_text("帮我把 penpot 部署到 /data/Penpot 目录")
-        self.assertIn("英文骨架", text)
-        self.assertIn("没覆盖", text)
+    def test_constraint_is_flagged(self):
+        lines = self.mod.draft_lines("不要影响其他服务")
+        self.assertTrue(any("约束" in line for line in lines))
 
 
 class HookEndToEndTest(unittest.TestCase):
@@ -121,7 +110,7 @@ class HookEndToEndTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout) if result.stdout.strip() else {}
 
-    def test_chinese_requirement_gets_english_rewrite(self):
+    def test_chinese_request_gets_teaching_context(self):
         out = self.run_hook(
             {
                 "hook_event_name": "UserPromptSubmit",
@@ -131,10 +120,10 @@ class HookEndToEndTest(unittest.TestCase):
         )
         context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
         self.assertIn("不要执行任何操作", context)
-        self.assertIn("英文骨架", context)
+        self.assertIn("Deploy it to", context)
         self.assertNotIn("decision", out)
 
-    def test_english_requirement_passes_with_context(self):
+    def test_english_request_gets_upgrade_context(self):
         out = self.run_hook(
             {
                 "hook_event_name": "UserPromptSubmit",
@@ -144,7 +133,6 @@ class HookEndToEndTest(unittest.TestCase):
         )
         context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
         self.assertIn("地道英文升级版", context)
-        self.assertNotIn("decision", out)
 
     def test_escape_hatch(self):
         out = self.run_hook(
@@ -156,7 +144,7 @@ class HookEndToEndTest(unittest.TestCase):
         )
         self.assertEqual(out, {})
 
-    def test_continuation_is_not_intervened(self):
+    def test_short_continuation_is_not_intervened(self):
         out = self.run_hook(
             {
                 "hook_event_name": "UserPromptSubmit",
@@ -215,7 +203,7 @@ class HookEndToEndTest(unittest.TestCase):
                 "hook_event_name": "PreToolUse",
                 "session_id": "s6",
                 "tool_name": "apply_patch",
-                "tool_input": {"command": "apply patch"},
+                "tool_input": {},
             },
             data_dir=data_dir,
         )
@@ -237,6 +225,35 @@ class HookEndToEndTest(unittest.TestCase):
         out = self.run_hook({"hook_event_name": "SessionStart", "session_id": "s8"})
         context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
         self.assertIn("英文", context)
+
+
+class LanguageConfigTest(unittest.TestCase):
+    def test_language_switch(self):
+        data_dir = tempfile.mkdtemp()
+        env = dict(os.environ)
+        env["PLUGIN_DATA"] = data_dir
+        for language in ("en", "mixed", "zh"):
+            result = subprocess.run(
+                ["/usr/bin/python3", SCRIPT, "lang", language],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(data_dir, "config.json")) as handle:
+            config = json.load(handle)
+        self.assertEqual(config["lang"], "zh")
+
+    def test_invalid_language_is_rejected(self):
+        env = dict(os.environ)
+        env["PLUGIN_DATA"] = tempfile.mkdtemp()
+        result = subprocess.run(
+            ["/usr/bin/python3", SCRIPT, "lang", "klingon"],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(result.returncode, 1)
 
 
 if __name__ == "__main__":
