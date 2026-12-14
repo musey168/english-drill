@@ -1,0 +1,24 @@
+{
+  "name": "english-drill",
+  "interface": {
+    "displayName": "English Drill"
+  },
+  "plugins": [
+    {
+      "name": "english-drill",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "version": "0.1.0",
+      "description": "强制 Codex 在干活时逼你先用英文把需求说清楚，顺便把地道说法攒成个人句库。",
+      "category": "Productivity",
+      "keywords": [
+        "english",
+        "learning",
+        "vocabulary",
+        "writing"
+      ]
+    }
+  ]
+}

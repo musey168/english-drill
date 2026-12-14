@@ -1,0 +1,38 @@
+{
+  "name": "english-drill",
+  "version": "0.1.0",
+  "description": "强制 Codex 在干活时逼你先用英文把需求说清楚，顺便把地道说法攒成个人句库。",
+  "author": {
+    "name": "musey168",
+    "url": "https://github.com/musey168"
+  },
+  "homepage": "https://github.com/musey168/codex-english-drill",
+  "repository": "https://github.com/musey168/codex-english-drill",
+  "license": "MIT",
+  "keywords": [
+    "english",
+    "learning",
+    "vocabulary",
+    "writing",
+    "coaching",
+    "productivity"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "English Drill",
+    "shortDescription": "强制用英文表达需求的训练插件",
+    "longDescription": "给中文母语的工程师用的英语训练插件。插件在用户每次提交需求时检查这句话里有没有英文表达，没有就拦下来要求用英文重说一遍；在动手改文件、跑部署之前再拦一道。四周分四个强度档，配套个人句库、意块库和每日训练日志。",
+    "developerName": "musey168",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "开始今天的英语训练",
+      "把这句需求翻译成地道英文",
+      "检查我今天的训练日志"
+    ]
+  }
+}
