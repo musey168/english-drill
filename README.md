@@ -53,7 +53,7 @@ cd english-drill
 ./install.sh all      # 两个都装
 ```
 
-手动安装只做合并，不覆盖你已有的 hook 配置。
+手动安装只做合并，不覆盖你已有的 hook 配置，并且会装一条 `english-drill` 命令到 `~/.local/bin`（切换回答语言用它）。
 
 ### 更新
 
@@ -77,9 +77,9 @@ codex plugin marketplace remove english-drill
 默认中文——你读代码、日志、中文报错不耽误事。切换：
 
 ```bash
-english-drill.py lang zh      # 中文正文 + 英文升级版（默认）
-english-drill.py lang mixed   # 中文正文，术语和句子标英文
-english-drill.py lang en      # 全英文
+english-drill lang zh      # 中文正文 + 英文升级版（默认）
+english-drill lang mixed   # 中文正文，术语和句子标英文
+english-drill lang en      # 全英文
 ```
 
 ## 意块库

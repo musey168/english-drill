@@ -84,6 +84,11 @@ case "$TARGET" in
   *) echo "未知目标：$TARGET（可选 codex / claude / all）"; exit 1 ;;
 esac
 
+echo "==> 安装 english-drill 命令到 ~/.local/bin"
+mkdir -p "$HOME/.local/bin"
+cp "$ROOT/scripts/english-drill" "$HOME/.local/bin/english-drill"
+chmod +x "$HOME/.local/bin/english-drill"
+
 echo "==> 准备数据目录 $DATA_HOME"
 mkdir -p "$DATA_HOME"
 

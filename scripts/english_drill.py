@@ -28,6 +28,12 @@ def _data_dir():
         value = os.environ.get(key)
         if value:
             return value
+    # 手动运行脚本时，插件装在 Codex 里，数据目录在插件数据区
+    plugin_data = os.path.expanduser(
+        "~/.codex/plugins/data/english-drill-english-drill"
+    )
+    if os.path.isdir(plugin_data):
+        return plugin_data
     return os.path.expanduser("~/.english-drill")
 
 
