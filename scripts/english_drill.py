@@ -3,9 +3,9 @@
 
 hook 事件：
   SessionStart      开会话时说明：需求必须用英文表达
-  UserPromptSubmit  需求类消息里没有英文 -> 整条拦下，逼你用英文重说；
-                     已经用英文 -> 注入"给地道升级版"的指令
-  PreToolUse        本轮还没用英文表达 -> 写操作（改文件、部署、提交）被拒
+  UserPromptSubmit  中文需求 -> 注入"这句话英文该怎么输入"的指令，并给出意块库骨架；
+                     英文需求 -> 注入"给地道升级版"的指令
+  PreToolUse        本轮还没用英文表达 -> 动手被拒，理由里给出英文骨架
 
 不记日志、不做统计、不出复习题、不攒句库。
 只留一个极简状态文件，记"本轮是否已经用英文表达过"。
@@ -33,9 +33,18 @@ def _data_dir():
 
 BASE = _data_dir()
 STATE = os.path.join(BASE, "state.json")
+CHUNKS_MD = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "skills",
+    "english-drill",
+    "references",
+    "意块库.md",
+)
 
 # 唯一一档，最高要求：英文词数不能少于中文字数
 MIN_WORDS = 8
+CJK = re.compile(r"[\u4e00-\u9fff]")
+PUNCT_MAP = {"，": ",", "。": ".", "？": "?", "！": "!", "：": ":", "；": ";", "、": ","}
 
 
 # ---------------------------------------------------------------- 判定规则
@@ -64,8 +73,8 @@ QUESTION = re.compile(
     r"|有必要|够不够|重要吗|是什么|什么是|怎么办|怎么回事|啥东西|哪些地方)"
 )
 INTENT = re.compile(
-    r"(我想|我需要|我希望|我要|目标是|问题是|困扰|卡在|不懂|没搞懂|不明白|没看懂|迷糊"
-    r"|纠结|担心|我怕|犹豫|帮我判断|我的想法|我的需求|我有点|帮我|给我|替我)"
+    r"(我需要|我希望|我想要|我要|目标是|问题是|困扰|卡在|不懂|没搞懂|不明白|没看懂|迷糊"
+    r"|纠结|担心|我怕|犹豫|帮我判断|我的想法|我的需求|我有点|帮我|给我|替我|麻烦你|请帮)"
 )
 JUDGE = re.compile(
     r"(好不好|行不行|靠谱吗|靠谱么|值不值|有必要吗|够用吗|重要吗|合适吗|可不可以|应该吗"
@@ -82,25 +91,13 @@ FUNCTION_WORDS = set(
     each every other another such only own same too very just also get got make made""".split()
 )
 
-READ_ONLY = set(
-    """ls cat head tail wc grep rg find fd pwd echo which whoami id date stat df du ps top
-    jq yq awk sed sort uniq cut diff tree file env printenv basename dirname realpath sleep
-    type command history man help clear printf readlink md5 shasum sw_vers uname uptime""".split()
-)
-READ_ONLY_GIT = set(
-    "status log diff show branch remote ls-files blame describe rev-parse shortlog tag".split()
-)
-READ_ONLY_DOCKER = set(
-    "ps images logs inspect version info top stats port events search".split()
-)
-READ_ONLY_KUBECTL = set(
-    "get describe logs top explain version api-resources api-versions".split()
-)
-
 REQUIREMENT = (
     "用英文把这条需求说完整：英文词数不少于 %d 个、不能少于中文字数，动作、对象、约束都要有。"
     % MIN_WORDS
 )
+
+# 这几个只是内部的计划/任务工具，跟"动手"无关，放行
+ALLOWED_TOOLS = {"update_plan"}
 
 
 # ---------------------------------------------------------------- 基础工具
@@ -155,7 +152,8 @@ def classify_intent(text):
     if QUESTION.search(text):
         score += 1
     if INTENT.search(text):
-        score += 1
+        # "帮我…""我要…"这种就是需求本身，不用再攒分
+        return "soft"
     if JUDGE.search(text):
         score += 1
     if SOFT.search(text):
@@ -213,103 +211,83 @@ def session_entry(state, session_id):
     return state.setdefault("sessions", {}).setdefault(session_id, {})
 
 
-# ---------------------------------------------------------------- 命令判定
+# ---------------------------------------------------------------- 意块库骨架
 
-def split_segments(command):
-    segments = []
-    current = ""
-    quote = None
-    for char in command:
-        if quote:
-            current += char
-            if char == quote:
-                quote = None
+def load_chunks():
+    """意块库：| 中文 | 英文（常用） | 备选 |，按中文长度倒序，最长优先匹配。"""
+    chunks = []
+    try:
+        with open(CHUNKS_MD) as handle:
+            lines = handle.readlines()
+    except OSError:
+        return chunks
+    for line in lines:
+        line = line.strip()
+        if not line.startswith("|"):
             continue
-        if char in "\"'":
-            quote = char
-            current += char
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) < 2:
             continue
-        if char in ";\n":
-            if current.strip():
-                segments.append(current.strip())
-            current = ""
+        zh, en = cells[0], cells[1]
+        if zh in ("中文", "---") or en.startswith("---") or not re.search(r"[A-Za-z]", en):
             continue
-        if char == "&" and current.rstrip().endswith("&"):
-            current = current.rstrip()[:-1]
-            if current.strip():
-                segments.append(current.strip())
-            current = ""
-            continue
-        if char == "|":
-            if current.strip():
-                segments.append(current.strip())
-            current = ""
-            continue
-        current += char
-    if current.strip():
-        segments.append(current.strip())
-    return segments
+        chunks.append((zh, en))
+    chunks.sort(key=lambda item: -len(item[0]))
+    return chunks
 
 
-def segment_is_write(segment):
-    if re.search(r"(^|\s)>{1,2}(\s|$)", segment) or "tee " in segment:
-        return True
-    tokens = segment.split()
-    if not tokens:
-        return False
+def build_draft(text):
+    """把中文句子拼成英文骨架。返回 (骨架, 意块库没覆盖的中文片段)。"""
+    chunks = load_chunks()
+    parts = []
+    missing = []
     index = 0
-    while index < len(tokens) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[index]):
-        index += 1
-    if index >= len(tokens):
-        return False
-    command = os.path.basename(tokens[index])
-    rest = tokens[index + 1:]
-    if command in ("sudo", "doas"):
-        return True
-    if command in READ_ONLY:
-        return False
-    if command == "git":
-        sub = rest[0] if rest else ""
-        return sub not in READ_ONLY_GIT
-    if command == "docker":
-        if rest and rest[0] == "compose":
-            sub = rest[1] if len(rest) > 1 else ""
-            if sub in ("ps", "logs", "config", "images", "top", "port"):
-                return False
-            return True
-        sub = rest[0] if rest else ""
-        return sub not in READ_ONLY_DOCKER
-    if command == "kubectl":
-        sub = rest[0] if rest else ""
-        return sub not in READ_ONLY_KUBECTL
-    if command in ("curl", "wget"):
-        for token in rest:
-            if token in ("-o", "--output", "-O", "-P"):
-                return True
-        return False
-    if command == "ssh":
-        quoted = re.search(r"'([^']*)'|\"([^\"]*)\"", segment)
-        if quoted:
-            remote = quoted.group(1) or quoted.group(2)
-            return any(segment_is_write(part) for part in split_segments(remote))
-        return True
-    if command in ("npm", "pnpm", "yarn", "pip", "pip3", "brew", "go", "cargo", "uv"):
-        sub = rest[0] if rest else ""
-        if sub in ("list", "ls", "view", "info", "outdated", "show"):
-            return False
-        return True
-    return True
+    length = len(text)
+    while index < length:
+        hit = None
+        for zh, en in chunks:
+            if text.startswith(zh, index):
+                hit = (zh, en)
+                break
+        if hit:
+            parts.append(hit[1])
+            index += len(hit[0])
+            continue
+        if CJK.match(text[index]):
+            end = index
+            while end < length and CJK.match(text[end]):
+                end += 1
+            missing.append(text[index:end])
+            index = end
+            continue
+        end = index
+        while end < length and not CJK.match(text[end]):
+            end += 1
+        parts.append(text[index:end])
+        index = end
+
+    skeleton = " ".join(part.strip() for part in parts if part.strip())
+    skeleton = re.sub(r"\s+([,.:;?!])", r"\1", skeleton)
+    for zh, en in PUNCT_MAP.items():
+        skeleton = skeleton.replace(zh, en)
+    skeleton = skeleton.strip().strip(",;: ").strip()
+    return skeleton, missing
 
 
-def is_write_command(command):
-    for segment in split_segments(command):
-        if segment_is_write(segment):
-            return True
-    return False
+def draft_text(text):
+    """给人看的版本：命中部分用英文，没命中的中文标出来。"""
+    skeleton, missing = build_draft(text)
+    if not skeleton and not missing:
+        return ""
+    lines = []
+    if skeleton:
+        lines.append("英文骨架：%s" % skeleton)
+    if missing:
+        lines.append("意块库没覆盖：%s" % "、".join(missing))
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- hook 处理
-
 def handle_session_start():
     context = (
         "【表达教练】用户必须用英文表达需求：需求类消息里没有英文成分，整条会被拦下。"
@@ -356,12 +334,29 @@ def handle_prompt(payload, state):
 
     if not english:
         entry["en"] = False
+        entry["prompt"] = prompt
         save_state(state)
-        reason = (
-            "表达教练：这条消息被拦下了。%s "
-            "请用英文重发一遍；紧急情况在这条消息里写 /noskill 放行。" % REQUIREMENT
+        context = (
+            "【表达教练】用户这次用中文表达了需求。这一轮不要执行任何操作、不要调用任何工具，"
+            "你的任务只有一个：告诉他这句话用英文该怎么输入。\n"
+            "1. 先给一版 1-2 句的英文改写，用地道说法；"
+            "保留他的约束（不要动、先别提交、别影响其他服务）、路径、端口、版本号和数字；\n"
+            "2. 参考下面的意块库骨架，意块库没覆盖的中文用你自己的英语补齐；\n"
+            "3. 再用一行中文说明他这句话到底要做什么；\n"
+            "4. 最后只问一个问题：要不要用英文重发一遍？\n"
+            "%s" % draft_text(prompt)
         )
-        sys.stdout.write(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+        sys.stdout.write(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "UserPromptSubmit",
+                        "additionalContext": context,
+                    }
+                },
+                ensure_ascii=False,
+            )
+        )
         return 0
 
     entry["en"] = True
@@ -386,17 +381,8 @@ def handle_prompt(payload, state):
 
 
 def handle_pre_tool(payload, state):
-    tool_name = payload.get("tool_name", "")
-    if tool_name.lower() in ("agent", "spawn_agent"):
-        return 0
-    tool_input = payload.get("tool_input") or {}
-    command = ""
-    if isinstance(tool_input, dict):
-        command = tool_input.get("command") or ""
-    is_edit = tool_name.lower() in ("apply_patch", "edit", "write")
-    if not command and not is_edit:
-        return 0
-    if not is_edit and not is_write_command(command):
+    tool_name = (payload.get("tool_name") or "").lower()
+    if tool_name in ALLOWED_TOOLS:
         return 0
 
     session_id = payload.get("session_id", "unknown")
@@ -406,8 +392,11 @@ def handle_pre_tool(payload, state):
 
     save_state(state)
     reason = (
-        "表达教练：动手之前，先用英文说清楚你要做什么。%s "
-        "说完我立刻执行。" % REQUIREMENT
+        "表达教练：动手之前先说英文。这一轮还没有英文表达，所以我拦下了。\n"
+        "%s\n"
+        "请先用英文把这条需求说完整：%s "
+        "紧急情况在这条消息里写 /noskill 放行。"
+        % (draft_text(entry.get("prompt", "")), REQUIREMENT)
     )
     sys.stdout.write(
         json.dumps(
@@ -435,7 +424,8 @@ def command_test(text):
                 "words": len(en_words(text)),
                 "chinese": zh_len(text),
                 "function_words": len(function_words(en_words(text))),
-                "write_command": is_write_command(text),
+                "draft": build_draft(text)[0],
+                "missing": build_draft(text)[1],
             },
             ensure_ascii=False,
         )

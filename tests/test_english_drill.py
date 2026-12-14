@@ -27,6 +27,10 @@ class ClassifyTest(unittest.TestCase):
         text = "我现在有点迷糊了，你帮我输出我的全部需求和整套方案"
         self.assertEqual(self.mod.classify_intent(text), "soft")
 
+    def test_action_request_is_detected(self):
+        text = "帮我把 penpot 部署到 /data/Penpot 目录，并且不要影响其他服务"
+        self.assertEqual(self.mod.classify_intent(text), "soft")
+
     def test_continuation_is_off(self):
         self.assertEqual(self.mod.classify_intent("继续"), "off")
 
@@ -38,7 +42,9 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(self.mod.classify_intent("来练一下英语"), "strong")
 
     def test_question_is_soft(self):
-        self.assertEqual(self.mod.classify_intent("这个方案和另一个方案有什么区别，哪个更好？"), "soft")
+        self.assertEqual(
+            self.mod.classify_intent("这个方案和另一个方案有什么区别，哪个更好？"), "soft"
+        )
 
 
 class EnglishDetectTest(unittest.TestCase):
@@ -75,47 +81,36 @@ class EnglishDetectTest(unittest.TestCase):
         self.assertFalse(self.mod.is_english(text))
 
 
-class WriteCommandTest(unittest.TestCase):
+class DraftTest(unittest.TestCase):
     def setUp(self):
         self.mod = load_module()
 
-    def test_write_commands_detected(self):
-        for command in (
-            "rm -rf /tmp/foo",
-            "git commit -m 'x'",
-            "docker compose up -d",
-            "mkdir -p /data/Penpot",
-            "echo hi > /tmp/out.txt",
-            "ssh user@host 'rm -rf /tmp/foo'",
-            "npm run build",
-        ):
-            self.assertTrue(self.mod.is_write_command(command), command)
+    def test_known_chunks_become_english(self):
+        skeleton, missing = self.mod.build_draft("帮我把 penpot 部署到 /data/Penpot 目录")
+        self.assertIn("Help me", skeleton)
+        self.assertIn("Deploy it to", skeleton)
+        self.assertIn("/data/Penpot", skeleton)
+        self.assertIn("directory", skeleton)
 
-    def test_read_commands_not_detected(self):
-        for command in (
-            "ls -la /Users/csb",
-            "cat /tmp/foo.log",
-            "git status --short",
-            "git diff --stat",
-            "rg -n TODO /Users/csb/x",
-            "docker ps",
-            "docker compose ps",
-            "kubectl get pods",
-            "ssh user@host 'ls /tmp'",
-        ):
-            self.assertFalse(self.mod.is_write_command(command), command)
+    def test_unknown_chinese_is_reported(self):
+        skeleton, missing = self.mod.build_draft("帮我把这个不存在的动作做一下")
+        self.assertTrue(missing)
+        self.assertTrue(skeleton)
 
-    def test_segments_split_on_pipe(self):
-        self.assertEqual(
-            self.mod.split_segments("ls -la | rm -rf /tmp"),
-            ["ls -la", "rm -rf /tmp"],
-        )
+    def test_punctuation_is_english(self):
+        skeleton, _ = self.mod.build_draft("帮我看一下这个目录，然后告诉我结果")
+        self.assertNotIn("，", skeleton)
+
+    def test_draft_text_has_both_parts(self):
+        text = self.mod.draft_text("帮我把 penpot 部署到 /data/Penpot 目录")
+        self.assertIn("英文骨架", text)
+        self.assertIn("没覆盖", text)
 
 
 class HookEndToEndTest(unittest.TestCase):
-    def run_hook(self, payload):
+    def run_hook(self, payload, data_dir=None):
         env = dict(os.environ)
-        env["PLUGIN_DATA"] = tempfile.mkdtemp()
+        env["PLUGIN_DATA"] = data_dir or tempfile.mkdtemp()
         result = subprocess.run(
             ["/usr/bin/python3", SCRIPT],
             input=json.dumps(payload, ensure_ascii=False),
@@ -126,15 +121,18 @@ class HookEndToEndTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout) if result.stdout.strip() else {}
 
-    def test_chinese_requirement_is_blocked(self):
+    def test_chinese_requirement_gets_english_rewrite(self):
         out = self.run_hook(
             {
                 "hook_event_name": "UserPromptSubmit",
                 "session_id": "s1",
-                "prompt": "我现在有点迷糊了，你帮我输出我的全部需求和整套方案",
+                "prompt": "帮我把 penpot 部署到 /data/Penpot 目录，并且不要影响其他服务",
             }
         )
-        self.assertEqual(out.get("decision"), "block")
+        context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
+        self.assertIn("不要执行任何操作", context)
+        self.assertIn("英文骨架", context)
+        self.assertNotIn("decision", out)
 
     def test_english_requirement_passes_with_context(self):
         out = self.run_hook(
@@ -144,7 +142,8 @@ class HookEndToEndTest(unittest.TestCase):
                 "prompt": "Please deploy Penpot into the /data/Penpot directory on the test server.",
             }
         )
-        self.assertIn("hookSpecificOutput", out)
+        context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
+        self.assertIn("地道英文升级版", context)
         self.assertNotIn("decision", out)
 
     def test_escape_hatch(self):
@@ -157,7 +156,7 @@ class HookEndToEndTest(unittest.TestCase):
         )
         self.assertEqual(out, {})
 
-    def test_continuation_is_not_blocked(self):
+    def test_continuation_is_not_intervened(self):
         out = self.run_hook(
             {
                 "hook_event_name": "UserPromptSubmit",
@@ -167,33 +166,7 @@ class HookEndToEndTest(unittest.TestCase):
         )
         self.assertEqual(out, {})
 
-    def test_write_tool_denied_without_english(self):
-        out = self.run_hook(
-            {
-                "hook_event_name": "PreToolUse",
-                "session_id": "s4",
-                "tool_name": "Bash",
-                "tool_input": {"command": "docker compose up -d"},
-            }
-        )
-        self.assertEqual(
-            out.get("hookSpecificOutput", {}).get("permissionDecision"), "deny"
-        )
-
-    def test_edit_tool_denied_without_english(self):
-        out = self.run_hook(
-            {
-                "hook_event_name": "PreToolUse",
-                "session_id": "s4b",
-                "tool_name": "Edit",
-                "tool_input": {"file_path": "/tmp/x.py"},
-            }
-        )
-        self.assertEqual(
-            out.get("hookSpecificOutput", {}).get("permissionDecision"), "deny"
-        )
-
-    def test_read_tool_allowed(self):
+    def test_tool_denied_without_english(self):
         out = self.run_hook(
             {
                 "hook_event_name": "PreToolUse",
@@ -202,45 +175,68 @@ class HookEndToEndTest(unittest.TestCase):
                 "tool_input": {"command": "ls -la"},
             }
         )
+        self.assertEqual(
+            out.get("hookSpecificOutput", {}).get("permissionDecision"), "deny"
+        )
+
+    def test_tool_allowed_after_english_prompt(self):
+        data_dir = tempfile.mkdtemp()
+        self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "s5",
+                "prompt": "Please deploy Penpot into the /data/Penpot directory on the test server.",
+            },
+            data_dir=data_dir,
+        )
+        out = self.run_hook(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "s5",
+                "tool_name": "Bash",
+                "tool_input": {"command": "docker compose up -d"},
+            },
+            data_dir=data_dir,
+        )
         self.assertEqual(out, {})
 
-    def test_write_tool_allowed_after_english_prompt(self):
-        env = dict(os.environ)
-        env["PLUGIN_DATA"] = tempfile.mkdtemp()
-        payload = {
-            "hook_event_name": "UserPromptSubmit",
-            "session_id": "s5",
-            "prompt": "Please deploy Penpot into the /data/Penpot directory on the test server.",
-        }
-        subprocess.run(
-            ["/usr/bin/python3", SCRIPT],
-            input=json.dumps(payload, ensure_ascii=False),
-            capture_output=True,
-            text=True,
-            env=env,
+    def test_denied_tool_reason_contains_draft(self):
+        data_dir = tempfile.mkdtemp()
+        self.run_hook(
+            {
+                "hook_event_name": "UserPromptSubmit",
+                "session_id": "s6",
+                "prompt": "帮我把 penpot 部署到 /data/Penpot 目录",
+            },
+            data_dir=data_dir,
         )
-        result = subprocess.run(
-            ["/usr/bin/python3", SCRIPT],
-            input=json.dumps(
-                {
-                    "hook_event_name": "PreToolUse",
-                    "session_id": "s5",
-                    "tool_name": "Bash",
-                    "tool_input": {"command": "docker compose up -d"},
-                },
-                ensure_ascii=False,
-            ),
-            capture_output=True,
-            text=True,
-            env=env,
+        out = self.run_hook(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "s6",
+                "tool_name": "apply_patch",
+                "tool_input": {"command": "apply patch"},
+            },
+            data_dir=data_dir,
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "")
+        reason = out.get("hookSpecificOutput", {}).get("permissionDecisionReason", "")
+        self.assertIn("Deploy it to", reason)
+
+    def test_update_plan_is_allowed(self):
+        out = self.run_hook(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "s7",
+                "tool_name": "update_plan",
+                "tool_input": {},
+            }
+        )
+        self.assertEqual(out, {})
 
     def test_session_start_injects_rule(self):
-        out = self.run_hook({"hook_event_name": "SessionStart", "session_id": "s6"})
+        out = self.run_hook({"hook_event_name": "SessionStart", "session_id": "s8"})
         context = out.get("hookSpecificOutput", {}).get("additionalContext", "")
-        self.assertIn("用英文", context)
+        self.assertIn("英文", context)
 
 
 if __name__ == "__main__":
