@@ -124,7 +124,6 @@ def teach_context():
             "   再给一张对照表：他用的口语说法 → 精确术语"
             "（口语的“改一下”是 refactor，“卡住了”是 blocked，“先这样”是 for now，"
             "“影响服务”是 disrupt 不是 affect）；",
-            "   这一轮不要给“升级版”，升级版是下一轮他用英文说了之后才给的；",
             "   最后一行固定写：请用英文重发一遍，我开始帮你<具体任务>。"
             "<具体任务>要写清你要替他做什么（例：清理磁盘垃圾并统计能释放多少空间），"
             "不要写“要不要”“可以吗”这种要他点头的话，也不要问第二个问题。",
@@ -133,14 +132,11 @@ def teach_context():
     )
 
 
-def upgrade_context():
+def english_turn_context():
     return "\n".join(
         [
-            "【表达教练】他这轮用英文表达了。正常干活。",
-            "干完活顺带给两样：他这句话的地道英文升级版（只改表达，不改意思），1-2 句；",
-            "他用的词里口语和精确术语不一致的地方，一行一个。",
-            "升级版只在这一轮给，不要再重复他上一轮的英文说法；",
-            "全篇只问一个问题，不要出题、不要布置练习、不要让他复述题库。",
+            "【表达教练】他这轮用英文表达了。正常干活，把事做完。",
+            "这一轮不要教英文、不要给教学内容，不要出题、不要布置练习、不要统计。",
         ]
     )
 
@@ -210,7 +206,7 @@ def handle_prompt(payload, state):
 
     entry["need"] = False
     save_state(state)
-    emit("UserPromptSubmit", upgrade_context())
+    emit("UserPromptSubmit", english_turn_context())
     return 0
 
 
