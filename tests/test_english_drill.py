@@ -84,6 +84,68 @@ class DrillTest(unittest.TestCase):
         self.prompt("顺手 english-drill on 一下")
         self.assertEqual(self.state_of(), {})
 
+    def test_switch_ignores_mention_inside_sentence(self):
+        self.prompt("刚才 english-drill on 那个命令怎么用")
+        self.assertEqual(self.state_of(), {})
+
+    # ---------------------------------------------------------- 斜杠命令
+
+    def test_slash_command_form_opens(self):
+        self.prompt("/english-drill:on")
+        self.assertTrue(self.state_of().get("learn"))
+
+    def test_command_name_with_colon_opens(self):
+        self.prompt("english-drill:on")
+        self.assertTrue(self.state_of().get("learn"))
+
+    def test_slash_command_form_closes(self):
+        self.prompt("/english-drill:on")
+        self.prompt("/english-drill:off")
+        self.assertFalse(self.state_of().get("learn"))
+
+    def test_expanded_command_body_with_frontmatter_opens(self):
+        body = (
+            "---\n"
+            "description: 打开英语表达练习，只影响当前会话\n"
+            "argument-hint: \"\"\n"
+            "---\n"
+            "\n"
+            "english-drill on\n"
+            "\n"
+            "（这是英语表达教练插件的开关指令。）\n"
+        )
+        self.prompt(body)
+        self.assertTrue(self.state_of().get("learn"))
+
+    def test_expanded_command_body_without_frontmatter_opens(self):
+        self.prompt("english-drill on\n\n（这是英语表达教练插件的开关指令。）")
+        self.assertTrue(self.state_of().get("learn"))
+
+    def test_skill_mention_opens(self):
+        self.prompt("$english-drill:on")
+        self.assertTrue(self.state_of().get("learn"))
+
+    def test_skill_mention_closes(self):
+        self.prompt("$english-drill:on")
+        self.prompt("$english-drill:off")
+        self.assertFalse(self.state_of().get("learn"))
+
+    def test_skill_name_form_opens(self):
+        self.prompt("english-drill-on")
+        self.assertTrue(self.state_of().get("learn"))
+
+    def test_shipped_skill_files_are_valid_switches(self):
+        skills = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills"
+        )
+        for name, expected in (("on", True), ("off", False)):
+            with open(os.path.join(skills, name, "SKILL.md")) as handle:
+                body = handle.read()
+            self.prompt("english-drill on")
+            self.prompt(body)
+            self.assertEqual(bool(self.state_of().get("learn")), expected, name)
+
+
     # ---------------------------------------------------------- 练习中
 
     def test_chinese_message_needs_english(self):

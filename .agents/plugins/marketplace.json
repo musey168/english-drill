@@ -10,8 +10,8 @@
         "source": "local",
         "path": "./"
       },
-      "version": "0.1.0",
-      "description": "与你的 Agent 对话强制用英语沟通需求，直到你认为你很强再卸载它",
+      "version": "0.2.0",
+      "description": "在真实工作对话里逼你用英文提需求",
       "category": "Productivity",
       "keywords": [
         "english",

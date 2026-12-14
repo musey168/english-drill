@@ -1,7 +1,7 @@
 {
   "name": "english-drill",
-  "version": "0.1.0",
-  "description": "与你的 Agent 对话强制用英语沟通需求，直到你认为你很强再卸载它",
+  "version": "0.2.0",
+  "description": "在真实工作对话里逼你用英文提需求",
   "author": {
     "name": "musey168",
     "url": "https://github.com/musey168"
@@ -17,17 +17,18 @@
     "coaching",
     "productivity"
   ],
+  "skills": "./skills/",
   "interface": {
     "displayName": "English Drill",
-    "shortDescription": "强制用英文表达需求的训练插件",
-    "longDescription": "在真实工作对话里逼你用英文说需求。在会话里发 english-drill on 打开练习，此后你每一条自己打的中文消息，这一轮都不干活，先给你 1-2 句母语者会怎么写的完整英文和一张口语到精确术语的对照表，请你用英文重发；你用英文重发后正常干活，并顺带给你那句的地道英文升级版。发 english-drill off 关掉。不出题、不布置练习、不做统计。",
+    "shortDescription": "在真实工作对话里练英文表达",
+    "longDescription": "在真实工作对话里练英文表达。用 $english-drill:on 打开练习后，你每一条自己打的中文消息，这一轮都不干活，先给你 1-2 句母语者会怎么写的完整英文和一张口语到精确术语的对照表，请你用英文重发；你用英文重发后正常干活，并顺带给你那句的地道英文升级版。用 $english-drill:off 关掉。开关按会话记，换个会话默认是关的。不出题、不布置练习、不做统计。",
     "developerName": "musey168",
     "category": "Productivity",
     "capabilities": [
       "Interactive"
     ],
     "defaultPrompt": [
-      "english-drill on",
+      "$english-drill:on",
       "这句话英文母语者怎么说",
       "帮我把刚才那句重写成地道的英文"
     ]

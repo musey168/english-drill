@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """英语表达教练。
 
-只有一条规则：用户在一个会话里发了 `english-drill on`，那这个会话里，
-他每一条自己打的中文消息，都先给他这句英文怎么说，再请他用英文重发。
+只有一条规则：用户在一个会话里打开了开关（`english-drill on`，
+或者技能命令 `$english-drill:on`），那这个会话里，他每一条自己打的
+中文消息，都先给他这句英文怎么说，再请他用英文重发。
 
 不做的事：不看目录、不看环境变量、不猜他什么意思、不查词表、不查粘贴、
 不数单词、不设全局开关。只认 `english-drill on` / `english-drill off`。
@@ -27,8 +28,11 @@ def base_dir():
 BASE = base_dir()
 STATE = os.path.join(BASE, "state.json")
 
-ON = re.compile(r"^english-drill\s+on\s*$", re.I)
-OFF = re.compile(r"^english-drill\s+off\s*$", re.I)
+# 三种写法都认：纯文本 `english-drill on`、技能命令 `$english-drill:on`、
+# 斜杠写法 `/english-drill:on`（技能正文展开后也是那一行）。
+SWITCH = re.compile(r"^\$?\s*(?:/\s*)?english-drill\s*(?::|-| )\s*(on|off)\s*$", re.I)
+# 技能文件带 frontmatter，Codex 是否在发送前剥掉不保证，这里自己剥。
+FRONTMATTER = re.compile(r"\A\s*---\s*\n.*?\n---\s*(?:\n|\Z)", re.S)
 CHINESE = re.compile(r"[\u4e00-\u9fff]")
 
 
@@ -80,6 +84,30 @@ def unlock(handle):
     except OSError as error:
         if error.errno != errno.EBADF:
             raise
+
+
+# ---------------------------------------------------------------- 开关识别
+
+def switch_action(prompt):
+    """看这条消息是不是开关指令，是就返回 'on' / 'off'，不是返回 None。
+
+认得这几种写法：
+    english-drill on          纯文本
+    $english-drill:on         技能命令
+    /english-drill:on         斜杠写法
+    整条消息只有开关时最准；技能正文展开后那一行是开关时也认。
+    """
+    text = FRONTMATTER.sub("", prompt).strip()
+    if not text:
+        return None
+    match = SWITCH.match(text)
+    if match:
+        return match.group(1).lower()
+    for line in text.splitlines():
+        match = SWITCH.match(line.strip())
+        if match:
+            return match.group(1).lower()
+    return None
 
 
 # ---------------------------------------------------------------- 提示词
@@ -139,9 +167,12 @@ def handle_prompt(payload, state):
     if not prompt:
         return 0
 
-    if ON.match(prompt):
+    action = switch_action(prompt)
+    if action == "on":
         entry = session_entry(state, payload.get("session_id", "unknown"))
         entry["learn"] = True
+        entry["need"] = False
+        entry["blocked"] = False
         save_state(state)
         emit(
             "UserPromptSubmit",
@@ -150,10 +181,11 @@ def handle_prompt(payload, state):
         )
         return 0
 
-    if OFF.match(prompt):
+    if action == "off":
         entry = session_entry(state, payload.get("session_id", "unknown"))
         entry["learn"] = False
         entry["need"] = False
+        entry["blocked"] = False
         save_state(state)
         emit(
             "UserPromptSubmit",
