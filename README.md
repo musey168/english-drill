@@ -57,6 +57,8 @@ codex plugin remove english-drill@english-drill
 codex plugin add english-drill@english-drill
 ```
 
+更新后钩子内容变了，Codex 会提示钩子需要审核，选 Trust all 再继续。
+
 ### 卸载
 
 ```bash
