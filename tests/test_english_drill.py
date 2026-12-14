@@ -187,8 +187,13 @@ class DrillTest(unittest.TestCase):
         context = self.module.teach_context()
         self.assertIn("第二块那句正确英文的拆解", context)
         self.assertIn("拼起来就是那句英文本身", context)
-        self.assertIn("（你没说）", context)
         self.assertIn("check my computer（检查我的电脑）", context)
+
+    def test_teach_context_forbids_unspoken_content(self):
+        context = self.module.teach_context()
+        self.assertIn("不许替他加新的要求", context)
+        self.assertIn("他没说过的意思不许出现在右列", context)
+        self.assertIn("不要单独成行", context)
 
     def test_teach_context_clarify_block_uses_first_person(self):
         context = self.module.teach_context()
