@@ -148,6 +148,18 @@ class DrillTest(unittest.TestCase):
 
     # ---------------------------------------------------------- 练习中
 
+    def test_teach_context_ends_with_new_closing_line(self):
+        context = self.module.teach_context()
+        self.assertIn("请用英文重发一遍，我开始帮你", context)
+
+    def test_teach_context_does_not_offer_upgrade_version(self):
+        context = self.module.teach_context()
+        self.assertIn("这一轮不要给“升级版”", context)
+
+    def test_upgrade_context_only_on_english_turn(self):
+        context = self.module.upgrade_context()
+        self.assertIn("升级版", context)
+
     def test_chinese_message_needs_english(self):
         self.prompt("english-drill on")
         self.prompt("帮我把 dev 分支合到 main，不要影响其他服务")
