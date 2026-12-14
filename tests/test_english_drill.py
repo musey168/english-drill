@@ -161,6 +161,12 @@ class DrillTest(unittest.TestCase):
         context = self.module.teach_context()
         self.assertLess(context.index("对照表"), context.index("1-2 句完整"))
 
+    def test_teach_context_requires_block_separated_english(self):
+        context = self.module.teach_context()
+        self.assertIn("英文说法 1", context)
+        self.assertIn("英文说法 2", context)
+        self.assertIn("中间空一行", context)
+
     def test_no_upgrade_version_anywhere(self):
         context = self.module.teach_context()
         self.assertNotIn("升级版", context)

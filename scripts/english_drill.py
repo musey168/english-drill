@@ -126,6 +126,14 @@ def teach_context():
             "（口语的“改一下”是 refactor，“卡住了”是 blocked，“先这样”是 for now，"
             "“影响服务”是 disrupt 不是 affect）；",
             "   再给 1-2 句完整、地道的美式英文，母语者会这么写的整句，不要让他自己拼；",
+            "   英文部分必须用下面的排版，每句单独成块，中间空一行，"
+            "第二句不要接在第一句后面，也不要用“Or a bit more specific:”这种半句话开头：",
+            "   英文说法 1：",
+            "   > Hello, I want to check my computer for junk files that can be cleaned up.",
+            "   英文说法 2（更具体）：",
+            "   > I'd like to see what's taking up space on my Mac and what can be safely deleted.",
+            "   （句子本身按用户这句话改写，句式照上面这个排版：标签单独一行，句子在下一行，"
+            "句前加 > ，两句之间空一行；只给一句时省掉“英文说法 2”）；",
             "   保留他的约束（不要动、先别提交、别影响其他服务）、路径、端口、版本号、数字；",
             "   最后一行固定写：请用英文重发一遍，我开始帮你<具体任务>。"
             "<具体任务>要写清你要替他做什么（例：清理磁盘垃圾并统计能释放多少空间），"
