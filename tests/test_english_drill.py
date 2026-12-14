@@ -195,6 +195,12 @@ class DrillTest(unittest.TestCase):
         self.assertIn("他没说过的意思不许出现在右列", context)
         self.assertIn("不要单独成行", context)
 
+    def test_teach_context_requires_all_four_block_titles(self):
+        context = self.module.teach_context()
+        self.assertIn("一个都不能省", context)
+        self.assertIn("第一块标题写“对照表”", context)
+        self.assertIn("第二块标题写“英语”", context)
+
     def test_teach_context_clarify_block_uses_first_person(self):
         context = self.module.teach_context()
         self.assertIn("用用户的第一人称口吻", context)
