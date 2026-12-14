@@ -4,8 +4,6 @@
 
 不是背单词，不是上语法课。目标很具体——你脑子里那个具体、细的想法，说成英文之后，别人不用再追问。
 
-智能体无关：核心是 hook + skill 的标准能力，Codex、Claude Code 都能装，Cursor 之类能读 skill 的也能用。
-
 ## 它做了什么
 
 三道闸门，全部走智能体的 hook 能力：
@@ -91,39 +89,6 @@ Claude Code 的插件目录约定（`.claude-plugin/plugin.json` + `hooks/hooks.
 
 到不了母语级和学术写作级。按常见学习时长估算，专业英语从 B2 到 C1 大致需要 600 到 1000 小时集中投入；每天 2 小时、30 天约 60 小时只覆盖其中一小段。所以本项目的验收标准卡在工作沟通可用，顶级是 6 到 12 个月的事。
 
-## 仓库结构
+---
 
-```text
-english-drill/
-├── plugin.json                    # 可移植清单
-├── .codex-plugin/plugin.json      # Codex 清单
-├── .claude-plugin/marketplace.json # Claude marketplace 清单
-├── .agents/plugins/marketplace.json # Codex marketplace 清单
-├── hooks/hooks.json               # 三道闸的 hook 定义（官方默认发现路径）
-├── scripts/english_drill.py       # 判定逻辑与状态机
-├── skills/english-drill/
-│   ├── SKILL.md
-│   └── references/                # 意块库、30 天计划、验收标准
-├── tests/test_english_drill.py
-├── install.sh
-└── README.md
-```
-
-## 开发
-
-```bash
-/usr/bin/python3 -m unittest discover -s tests -v
-```
-
-改完 `scripts/english_drill.py` 跑一遍测试，再同步到本机安装位置：
-
-```bash
-./install.sh
-```
-
-## 参考
-
-- Agent Skills 开放标准：https://agentskills.io
-- Codex hooks：https://learn.chatgpt.com/codex/hooks
-- Codex 插件结构：https://developers.openai.com/codex/plugins/build
-- Claude Code 插件清单：https://code.claude.com/docs/en/plugins/manifest-reference
+MIT © musey
