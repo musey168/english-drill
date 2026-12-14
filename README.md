@@ -1,12 +1,14 @@
-# English Drill for Codex
+# English Drill
 
 给中文母语的工程师用的英语训练插件：逼你在干活的时候用英文把需求说清楚。
 
 不是背单词，不是上语法课。目标很具体——你脑子里那个具体、细的想法，说成英文之后，别人不用再追问。
 
+智能体无关：核心是 hook + skill 的标准能力，Codex、Claude Code 都能装，Cursor 之类能读 skill 的也能用。
+
 ## 它做了什么
 
-三道闸门，全部走 Codex 官方 hook 能力：
+三道闸门，全部走智能体的 hook 能力：
 
 | 闸门 | 时机 | 行为 |
 | --- | --- | --- |
@@ -27,26 +29,36 @@
 
 ## 安装
 
-### 方式一：插件市场（推荐）
+### Codex
 
 ```bash
-codex plugin marketplace add https://github.com/musey168/codex-english-drill.git
+codex plugin marketplace add https://github.com/musey168/english-drill.git
 codex plugin add english-drill@english-drill
 ```
 
-### 方式二：手动安装（不装插件）
+### Claude Code
 
 ```bash
-git clone https://github.com/musey168/codex-english-drill.git
-cd codex-english-drill
-./install.sh
+git clone https://github.com/musey168/english-drill.git
+cd english-drill
+./install.sh claude
 ```
 
-装到 `~/.codex/hooks/english_drill.py` 和 `~/.codex/skills/english-drill/`，并合并进 `~/.codex/hooks.json`（不会覆盖你已有的 hook）。
+Claude Code 的插件目录约定（`.claude-plugin/plugin.json` + `hooks/hooks.json` + `skills/`）与本仓库一致，也可以作为 marketplace 源接入。
 
-### 两种方式都要做的一步
+### 手动安装（任意智能体）
 
-重启 Codex。首次运行 hook 会提示需要审查，在 CLI 里敲：
+```bash
+./install.sh codex    # 装到 ~/.codex，合并 ~/.codex/hooks.json
+./install.sh claude   # 装到 ~/.claude，合并 ~/.claude/settings.json
+./install.sh all      # 两个都装
+```
+
+手动安装不会覆盖你已有的 hook，只做合并。
+
+### 装完都要做的一步
+
+重启智能体。首次运行 hook 会提示需要审查，在 CLI 里敲：
 
 ```text
 /hooks
@@ -64,12 +76,10 @@ cd codex-english-drill
 
 | 内容 | 插件安装 | 手动安装 |
 | --- | --- | --- |
-| 状态、日志、句库 | 插件数据目录（`PLUGIN_DATA`） | `~/.codex/english-drill/` |
-
-目录结构：
+| 状态、日志、句库 | 智能体给的数据目录（`PLUGIN_DATA` / `CLAUDE_PLUGIN_DATA`） | `~/.english-drill/` |
 
 ```text
-~/.codex/english-drill/
+~/.english-drill/
 ├── state.json        # 训练天数、拦截次数、各会话状态
 ├── logs/YYYY-MM-DD.md
 └── phrasebook.md     # 你说对的句子
@@ -84,11 +94,11 @@ cd codex-english-drill
 ## 仓库结构
 
 ```text
-codex-english-drill/
-├── .codex-plugin/plugin.json      # 插件清单（官方格式）
-├── .agents/plugins/marketplace.json
-├── .claude-plugin/marketplace.json # 兼容 Claude Code 的市场清单
-├── plugin.json                    # 可移植清单（Claude Code / Codex 通用）
+english-drill/
+├── plugin.json                    # 可移植清单
+├── .codex-plugin/plugin.json      # Codex 清单
+├── .claude-plugin/marketplace.json # Claude marketplace 清单
+├── .agents/plugins/marketplace.json # Codex marketplace 清单
 ├── hooks/hooks.json               # 三道闸的 hook 定义（官方默认发现路径）
 ├── scripts/english_drill.py       # 判定逻辑与状态机
 ├── skills/english-drill/
@@ -113,7 +123,7 @@ codex-english-drill/
 
 ## 参考
 
-- Codex hooks：https://learn.chatgpt.com/codex/hooks
-- 插件结构：https://developers.openai.com/codex/plugins/build
-- 官方插件样例：https://github.com/openai/plugins
 - Agent Skills 开放标准：https://agentskills.io
+- Codex hooks：https://learn.chatgpt.com/codex/hooks
+- Codex 插件结构：https://developers.openai.com/codex/plugins/build
+- Claude Code 插件清单：https://code.claude.com/docs/en/plugins/manifest-reference

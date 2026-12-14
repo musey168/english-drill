@@ -6,8 +6,8 @@
   PreToolUse        闸门 B：动手类命令（写文件、提交、部署）之前，本轮必须已经用英文表达过。
   Stop              记录本轮统计，作为学习证据。
 
-状态文件：/Users/csb/.codex/.english-drill/state.json
-日志：    /Users/csb/.codex/.english-drill/logs/YYYY-MM-DD.md
+状态文件：<数据目录>/state.json
+日志：    <数据目录>/logs/YYYY-MM-DD.md
 
 测试：
     python3 english_drill.py --test "Sortie 和 LoopForge 我该怎么选"
@@ -26,12 +26,12 @@ START_DATE = "2026-12-14"  # 训练第 1 天
 
 
 def _data_dir():
-    """插件数据目录：插件安装时用 PLUGIN_DATA，手动安装时落在 ~/.codex/english-drill。"""
+    """数据目录：插件安装时用 PLUGIN_DATA / CLAUDE_PLUGIN_DATA，手动安装时落在 ~/.english-drill。"""
     for key in ("PLUGIN_DATA", "CLAUDE_PLUGIN_DATA"):
         value = os.environ.get(key)
         if value:
             return value
-    return os.path.expanduser("~/.codex/english-drill")
+    return os.path.expanduser("~/.english-drill")
 
 
 BASE = _data_dir()
