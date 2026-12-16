@@ -2,6 +2,8 @@
 
 不背单词，不上课，不出题，不做统计。就在你每天跟 AI 干活的真实对话里，把"英文怎么说"逼出来。
 
+顺带把 AI 编程领域的术语一起学了。
+
 ## 它怎么工作
 
 开关在你手上。在你想练的会话里发技能命令（Codex 里敲 `$` 就能选）：
@@ -40,6 +42,37 @@ english-drill off
 ```
 
 开关是**按会话**记的：这个会话开着，别处照旧；换了个新会话默认是关的，要练再开一次。插件装上之后默认什么都不做，不装也不影响任何会话。
+
+## 顺便学 AI 编程术语
+
+插件带一个 `ai-glossary` 技能：**72 条 AI 编程术语的中英对照**，上游是 Matt Pocock 的
+[mattpocock/dictionary-of-ai-coding](https://github.com/mattpocock/dictionary-of-ai-coding)。
+
+开着练习的时候，每轮的四块之后会多跟一块「术语：」，最多 3 条，每条含**拆解**（词根怎么拼）、
+**定义**、**避坑**——学的是「怎么用」，不是背单词。
+
+也可以单独问：
+
+```
+compaction 到底干嘛的
+这段英文里的 AI 术语是什么意思
+```
+
+回答会给出英文词 + 中文、词根拆解、机制展开、避坑，以及上游 Usage 里的真人对话中英对照。
+
+术语表结构：
+
+| 文件 | 内容 |
+| --- | --- |
+| `skills/ai-glossary/glossary.zh.md` | 索引：72 条，每条一行 + 高频句型表 |
+| `skills/ai-glossary/terms/<文件名>.md` | 单条详解（文件名和上游一致） |
+| `skills/ai-glossary/scripts/fetch.sh` | 按需拉上游英文原文到 `.cache/` |
+
+英文原文不随插件分发（上游仓库没有明确的 LICENSE 文件），要读原文自己拉：
+
+```bash
+bash skills/ai-glossary/scripts/fetch.sh
+```
 
 ## 30 秒上手
 

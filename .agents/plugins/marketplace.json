@@ -10,11 +10,13 @@
         "source": "local",
         "path": "./"
       },
-      "version": "0.2.0",
-      "description": "在真实工作对话里逼你用英文提需求",
+      "version": "0.3.0",
+      "description": "在真实工作对话里逼你用英文提需求，并顺带讲 AI 编程术语",
       "category": "Productivity",
       "keywords": [
+        "ai-coding-terms",
         "english",
+        "glossary",
         "learning",
         "vocabulary",
         "writing"
