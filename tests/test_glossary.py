@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""检查 ai-glossary 技能的结构完整性。
+"""检查 on 技能内置的术语表结构完整性。
 
 术语条目必须齐全、索引必须覆盖每一条、每一条都要有规定的段落，
 以及 english-drill 的 on 技能要挂上「术语：」这一块。
@@ -11,7 +11,7 @@ import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(ROOT, "skills", "ai-glossary")
+SKILL = os.path.join(ROOT, "skills", "on")
 TERMS = os.path.join(SKILL, "terms")
 INDEX = os.path.join(SKILL, "glossary.zh.md")
 EXPECTED = 72
@@ -54,20 +54,23 @@ class TestGlossaryStructure(unittest.TestCase):
             body = read(TERMS, name)
             self.assertNotIn("\ufffd", body, f"{name} 里有乱码")
 
-    def test_skill_declares_both_modes(self):
+    def test_skill_declares_all_sections(self):
         skill = read(SKILL, "SKILL.md")
-        self.assertIn("模式 A", skill)
-        self.assertIn("模式 B", skill)
+        for section in ["一、打开练习", "二、练习进行中", "三、查术语"]:
+            self.assertIn(section, skill)
         self.assertIn("术语：", skill)
+
+    def test_ai_glossary_skill_is_gone(self):
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "skills", "ai-glossary")))
 
     def test_on_skill_hooks_in_the_term_block(self):
         on_skill = read(ROOT, "skills", "on", "SKILL.md")
-        self.assertIn("ai-glossary", on_skill)
         self.assertIn("术语：", on_skill)
+        self.assertIn("skills/on/terms", on_skill)
 
     def test_plugin_manifest_version(self):
         manifest = json.loads(read(ROOT, ".codex-plugin", "plugin.json"))
-        self.assertTrue(manifest["version"].startswith("0.3"))
+        self.assertTrue(manifest["version"].startswith("0.4"))
         self.assertTrue(os.path.isdir(SKILL))
 
 
